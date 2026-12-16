@@ -2,10 +2,11 @@ import { COLS, ROWS, TILE } from '../game/constants.js';
 import { GHOST_STATE } from '../game/ghosts.js';
 
 export class TacticalMiniMap {
-  constructor(canvas, engine) {
+  constructor(canvas, engine, scene = null) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.engine = engine;
+    this.scene = scene;
     this.scale = 5;
     this.pad = 4;
 
@@ -35,7 +36,8 @@ export class TacticalMiniMap {
         const py = pad + y * s;
 
         if (t === TILE.WALL) {
-          ctx.fillStyle = this.engine.frightTimer > 0 ? '#5b44e0' : '#265cff';
+          const themeWall = this.scene?.getActiveTheme?.()?.minimapWall || '#265cff';
+          ctx.fillStyle = this.engine.frightTimer > 0 ? '#5b44e0' : themeWall;
           ctx.fillRect(px + 0.5, py + 0.5, s - 1, s - 1);
         } else if (t === TILE.DOOR) {
           ctx.fillStyle = '#ff6fd2';

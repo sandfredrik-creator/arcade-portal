@@ -266,6 +266,7 @@ body,
   transform: translate(-50%, -50%);
   z-index: 12;
   pointer-events: none;
+  text-align: center;
   font-size: clamp(32px, 6vw, 54px);
   font-weight: 900;
   letter-spacing: 0.16em;
@@ -277,6 +278,16 @@ body,
   color: var(--pac-yellow);
   box-shadow: 0 0 40px rgba(255, 224, 48, 0.3);
   animation: pulseBanner 0.75s ease-in-out infinite alternate;
+}
+
+.banner-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: var(--neon-cyan);
+  text-shadow: 0 0 12px rgba(72, 240, 255, 0.7);
 }
 
 .center-banner.clear {

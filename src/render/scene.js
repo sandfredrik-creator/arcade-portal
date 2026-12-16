@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { COLS, DIR, GAME_STATE, ROWS, TILE, TUNNEL_ROW } from '../game/constants.js';
 import { GHOST_STATE } from '../game/ghosts.js';
 import { createPopupTexture, createSpriteLibrary } from './sprites.js';
+import { MAZE_THEMES, createThemedFloorCanvas, getThemeForLevel } from './themes.js';
 
 export const CAMERA_MODES = [
   { id: 'follow', label: 'ISO FOLLOW' },
@@ -22,6 +23,11 @@ export class PacmanScene {
     this.camCurrentPos = new THREE.Vector3(13.5, 16, 33);
     this.camCurrentTarget = new THREE.Vector3(13.5, 0, 23);
 
+    this.themeOverrideIndex = null; // null = AUTO (progresses by stage level!)
+    this.currentTheme = getThemeForLevel(1);
+    this.floorTextures = new Map();
+    this.wallTilesCache = [];
+
     this.particles = [];
     this.shockwaves = [];
     this.popups = [];
@@ -33,6 +39,7 @@ export class PacmanScene {
     this.initLights();
     this.buildBoard();
     this.buildEntities();
+    this.applyTheme(this.currentTheme);
     this.bindEngineEvents();
     this.resize();
   }
@@ -97,43 +104,15 @@ export class PacmanScene {
     }
   }
 
-  createFloorTexture() {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
-    const ctx = c.getContext('2d');
-
-    ctx.fillStyle = '#070b1e';
-    ctx.fillRect(0, 0, 512, 512);
-
-    // Subtle arcade tile grid
-    ctx.strokeStyle = 'rgba(38, 86, 210, 0.22)';
-    ctx.lineWidth = 2;
-    const step = 64;
-    for (let i = 0; i <= 512; i += step) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, 512);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(512, i);
-      ctx.stroke();
-    }
-
-    // Subtle inner tile dot accents
-    ctx.fillStyle = 'rgba(55, 118, 255, 0.14)';
-    for (let x = 32; x < 512; x += step) {
-      for (let y = 32; y < 512; y += step) {
-        ctx.fillRect(x - 2, y - 2, 4, 4);
-      }
-    }
-
+  getFloorTexture(style) {
+    if (this.floorTextures.has(style)) return this.floorTextures.get(style);
+    const c = createThemedFloorCanvas(style);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(COLS / 4, ROWS / 4);
     tex.colorSpace = THREE.SRGBColorSpace;
+    this.floorTextures.set(style, tex);
     return tex;
   }
 
@@ -143,48 +122,51 @@ export class PacmanScene {
 
     // Outer ambient arcade cabinet pedestal beneath the maze
     const baseGeo = new THREE.BoxGeometry(COLS + 2.4, 1.0, ROWS + 2.4);
-    const baseMat = new THREE.MeshStandardMaterial({
+    this.baseMat = new THREE.MeshStandardMaterial({
       color: 0x05091a,
       roughness: 0.65,
       metalness: 0.35,
     });
-    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+    const baseMesh = new THREE.Mesh(baseGeo, this.baseMat);
     baseMesh.position.set((COLS - 1) / 2, -0.55, (ROWS - 1) / 2);
     baseMesh.receiveShadow = true;
     this.boardGroup.add(baseMesh);
 
-    // Glossy grid maze floor
+    // Glossy themed maze floor
     const floorGeo = new THREE.PlaneGeometry(COLS + 0.6, ROWS + 0.6);
-    const floorMat = new THREE.MeshStandardMaterial({
-      map: this.createFloorTexture(),
+    this.floorMat = new THREE.MeshStandardMaterial({
+      map: this.getFloorTexture('neon'),
       roughness: 0.42,
       metalness: 0.25,
     });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
+    const floor = new THREE.Mesh(floorGeo, this.floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set((COLS - 1) / 2, 0.0, (ROWS - 1) / 2);
     floor.receiveShadow = true;
     this.boardGroup.add(floor);
 
-    // Starfield / neon floating dust backdrop outside the maze
-    const starCount = 260;
-    const starPos = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      starPos[i * 3] = (Math.random() - 0.5) * 90 + 14;
-      starPos[i * 3 + 1] = -4 - Math.random() * 14;
-      starPos[i * 3 + 2] = (Math.random() - 0.5) * 90 + 15;
+    // Dynamic ambient theme weather / atmosphere particles (stars, snowfall, fireflies, embers, cyber sparks!)
+    const ambCount = 280;
+    const ambPos = new Float32Array(ambCount * 3);
+    this.ambSeeds = new Float32Array(ambCount);
+    for (let i = 0; i < ambCount; i++) {
+      ambPos[i * 3] = (Math.random() - 0.5) * 46 + 14;
+      ambPos[i * 3 + 1] = Math.random() * 14 - 1;
+      ambPos[i * 3 + 2] = (Math.random() - 0.5) * 48 + 15;
+      this.ambSeeds[i] = Math.random() * Math.PI * 2;
     }
-    const starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    const starMat = new THREE.PointsMaterial({
+    this.ambGeo = new THREE.BufferGeometry();
+    this.ambGeo.setAttribute('position', new THREE.BufferAttribute(ambPos, 3));
+    this.ambMat = new THREE.PointsMaterial({
       color: 0x5d8cff,
       size: 0.24,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.65,
     });
-    this.scene.add(new THREE.Points(starGeo, starMat));
+    this.ambPoints = new THREE.Points(this.ambGeo, this.ambMat);
+    this.scene.add(this.ambPoints);
 
-    // Shared neon wall materials (animated on power-pellet & level clear!)
+    // Shared neon wall materials (re-themed per stage & animated on power-pellet / level clear!)
     this.wallBodyMat = new THREE.MeshStandardMaterial({
       color: 0x1638b8,
       emissive: 0x0b1f7a,
@@ -220,6 +202,7 @@ export class PacmanScene {
         }
       }
     }
+    this.wallTilesCache = wallTiles;
 
     // Pac-Mania proportions: chunky 3D beveled walls low enough that sprites stand proud and crystal-clear!
     const wallH = 0.54;
@@ -319,27 +302,25 @@ export class PacmanScene {
       this.boardGroup.add(qBodyInst, qCapInst);
     }
 
-    // Ghost House glowing pink laser gate at (13..14, 12)
+    // Ghost House glowing laser gate at (13..14, 12)
     const gateGeo = new THREE.BoxGeometry(2.15, 0.18, 0.22);
-    const gateMat = new THREE.MeshStandardMaterial({
+    this.gateMat = new THREE.MeshStandardMaterial({
       color: 0xffa6e6,
       emissive: 0xff59c7,
       emissiveIntensity: 1.5,
       roughness: 0.2,
     });
-    this.ghostGate = new THREE.Mesh(gateGeo, gateMat);
+    this.ghostGate = new THREE.Mesh(gateGeo, this.gateMat);
     this.ghostGate.position.set(13.5, 0.42, 12);
     this.boardGroup.add(this.ghostGate);
 
     // Subtle tinted floor pad inside the Ghost House
-    const housePad = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.6, 2.7),
-      new THREE.MeshBasicMaterial({
-        color: 0x3b1b5e,
-        transparent: true,
-        opacity: 0.45,
-      })
-    );
+    this.housePadMat = new THREE.MeshBasicMaterial({
+      color: 0x3b1b5e,
+      transparent: true,
+      opacity: 0.45,
+    });
+    const housePad = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.7), this.housePadMat);
     housePad.rotation.x = -Math.PI / 2;
     housePad.position.set(13.5, 0.015, 14);
     this.boardGroup.add(housePad);
@@ -347,24 +328,298 @@ export class PacmanScene {
     // Shimmering Warp Tunnel Portal Arches on left & right of row 14
     this.portalRings = [];
     const portalGeo = new THREE.TorusGeometry(0.68, 0.075, 12, 28);
-    const portalMat = new THREE.MeshStandardMaterial({
+    this.portalMat = new THREE.MeshStandardMaterial({
       color: 0x5ceeff,
       emissive: 0x18c8ff,
       emissiveIntensity: 1.7,
       roughness: 0.2,
     });
     for (const px of [-0.55, COLS - 0.45]) {
-      const ring = new THREE.Mesh(portalGeo, portalMat);
+      const ring = new THREE.Mesh(portalGeo, this.portalMat);
       ring.rotation.y = Math.PI / 2;
       ring.position.set(px, 0.68, TUNNEL_ROW);
       this.boardGroup.add(ring);
       this.portalRings.push(ring);
     }
 
+    // Container for theme-specific 3D wall decorations & perimeter props
+    this.themeDecorGroup = new THREE.Group();
+    this.boardGroup.add(this.themeDecorGroup);
+
+    // Shared pellet material so theme colors update live!
+    this.dotMat = new THREE.MeshStandardMaterial({
+      color: 0xffe4b8,
+      emissive: 0xffb866,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+    });
+
     // Build pellets container
     this.pelletGroup = new THREE.Group();
     this.scene.add(this.pelletGroup);
     this.rebuildPellets();
+  }
+
+  getActiveTheme() {
+    return this.currentTheme;
+  }
+
+  getThemeLabel() {
+    if (this.themeOverrideIndex === null) {
+      return `AUTO (${this.currentTheme.shortLabel})`;
+    }
+    return this.currentTheme.shortLabel;
+  }
+
+  cycleThemeMode() {
+    if (this.themeOverrideIndex === null) {
+      // Jump straight to the next theme after current stage's theme so clicking always gives instant visual feedback!
+      const curIdx = MAZE_THEMES.findIndex((t) => t.id === this.currentTheme.id);
+      this.themeOverrideIndex = (curIdx + 1) % MAZE_THEMES.length;
+    } else if (this.themeOverrideIndex === MAZE_THEMES.length - 1) {
+      this.themeOverrideIndex = null;
+    } else {
+      this.themeOverrideIndex++;
+    }
+    const nextTheme = this.themeOverrideIndex === null
+      ? getThemeForLevel(this.engine.level)
+      : MAZE_THEMES[this.themeOverrideIndex];
+    this.applyTheme(nextTheme);
+    return { theme: nextTheme, label: this.getThemeLabel() };
+  }
+
+  applyThemeForLevel(level) {
+    if (this.themeOverrideIndex !== null) return;
+    const t = getThemeForLevel(level);
+    if (t.id !== this.currentTheme.id) {
+      this.applyTheme(t);
+    }
+  }
+
+  applyTheme(theme) {
+    this.currentTheme = theme;
+
+    this.scene.background.setHex(theme.bgHex);
+    this.scene.fog.color.setHex(theme.bgHex);
+    this.scene.fog.density = theme.fogDensity;
+
+    this.ambientLight.color.setHex(theme.ambientHex);
+    this.ambientLight.intensity = theme.ambientIntensity;
+    this.dirLight.color.setHex(theme.dirHex);
+    this.dirLight.intensity = theme.dirIntensity;
+
+    this.baseMat.color.setHex(theme.pedestalHex);
+    this.floorMat.map = this.getFloorTexture(theme.floorStyle);
+    this.floorMat.needsUpdate = true;
+
+    this.wallBodyMat.color.setHex(theme.wallBody.color);
+    this.wallBodyMat.emissive.setHex(theme.wallBody.emissive);
+    this.wallBodyMat.emissiveIntensity = theme.wallBody.emissiveIntensity;
+    this.wallBodyMat.roughness = theme.wallBody.roughness;
+    this.wallBodyMat.metalness = theme.wallBody.metalness;
+
+    this.wallCapMat.color.setHex(theme.wallCap.color);
+    this.wallCapMat.emissive.setHex(theme.wallCap.emissive);
+    this.wallCapMat.emissiveIntensity = theme.wallCap.emissiveIntensity;
+    this.wallCapMat.roughness = theme.wallCap.roughness;
+    this.wallCapMat.metalness = theme.wallCap.metalness;
+
+    this.gateMat.color.setHex(theme.gateHex);
+    this.gateMat.emissive.setHex(theme.gateEmissive);
+    this.portalMat.color.setHex(theme.portalHex);
+    this.portalMat.emissive.setHex(theme.portalEmissive);
+    this.housePadMat.color.setHex(theme.housePadHex);
+    this.dotMat.color.setHex(theme.dotHex);
+    this.dotMat.emissive.setHex(theme.dotEmissive);
+
+    // Update ambient weather/particle appearance
+    this.ambMat.color.setHex(theme.particleColor);
+    this.ambMat.size = theme.particleStyle === 'snowfall' ? 0.34 : theme.particleStyle === 'fireflies' ? 0.30 : 0.24;
+    this.ambMat.opacity = theme.particleStyle === 'snowfall' ? 0.85 : 0.68;
+
+    this.rebuildThemeDecor(theme);
+  }
+
+  rebuildThemeDecor(theme) {
+    // Clean up old theme props & dispose geometries/materials cleanly
+    while (this.themeDecorGroup.children.length > 0) {
+      const child = this.themeDecorGroup.children[0];
+      this.themeDecorGroup.remove(child);
+      child.geometry?.dispose?.();
+      child.material?.dispose?.();
+    }
+
+    const wallTiles = this.wallTilesCache;
+    const dummy = new THREE.Object3D();
+
+    if (theme.decorStyle === 'legoStuds') {
+      // Iconic glossy 3D cylindrical LEGO studs on top of EVERY wall tile!
+      const studGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.12, 16);
+      const studMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.14,
+        metalness: 0.06,
+      });
+      const inst = new THREE.InstancedMesh(studGeo, studMat, wallTiles.length);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+
+      // Cohesive classic primary LEGO palette grouped cleanly by maze zone!
+      const palette = [
+        new THREE.Color(0xff3b30), // LEGO Red
+        new THREE.Color(0xffd60a), // LEGO Yellow
+        new THREE.Color(0x0a84ff), // LEGO Blue
+        new THREE.Color(0x30d158), // LEGO Green
+      ];
+
+      wallTiles.forEach((t, i) => {
+        dummy.position.set(t.x, 0.65, t.y);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+
+        // Outer border red, inner blocks cheerful primary brick zones!
+        const isBorder = t.x === 0 || t.x === COLS - 1 || t.y === 0 || t.y === ROWS - 1;
+        const colorIdx = isBorder ? 0 : ((Math.floor(t.x / 5) + Math.floor(t.y / 6)) % palette.length);
+        inst.setColorAt(i, palette[colorIdx]);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      this.themeDecorGroup.add(inst);
+    } else if (theme.decorStyle === 'snowCaps') {
+      // Soft rounded 3D snowdrift cushions atop walls + miniature frosted pine trees along outer flanks!
+      const puffGeo = new THREE.SphereGeometry(0.32, 12, 8);
+      const puffMat = new THREE.MeshStandardMaterial({
+        color: 0xf4fbff,
+        emissive: 0x8bc8ff,
+        emissiveIntensity: 0.25,
+        roughness: 0.72,
+      });
+      const snowTiles = wallTiles.filter((t) => ((t.x * 7 + t.y * 13) % 3 === 0));
+      const puffs = new THREE.InstancedMesh(puffGeo, puffMat, snowTiles.length);
+      snowTiles.forEach((t, i) => {
+        const s = 0.85 + ((t.x + t.y) % 3) * 0.14;
+        dummy.position.set(t.x, 0.60, t.y);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(s, 0.34, s);
+        dummy.updateMatrix();
+        puffs.setMatrixAt(i, dummy.matrix);
+      });
+      puffs.instanceMatrix.needsUpdate = true;
+      this.themeDecorGroup.add(puffs);
+
+      // Cute low-poly frosted snow pines framing outside left & right board edges
+      const treeCoords = [
+        [-2.2, 4], [-2.2, 10], [-2.2, 18], [-2.2, 26],
+        [COLS + 1.2, 4], [COLS + 1.2, 10], [COLS + 1.2, 18], [COLS + 1.2, 26],
+      ];
+      const coneGeo = new THREE.ConeGeometry(0.68, 1.75, 7);
+      const coneMat = new THREE.MeshStandardMaterial({
+        color: 0x1e6b62,
+        emissive: 0x0b2e33,
+        emissiveIntensity: 0.35,
+        roughness: 0.6,
+      });
+      const snowTipGeo = new THREE.ConeGeometry(0.42, 0.72, 7);
+      const trees = new THREE.InstancedMesh(coneGeo, coneMat, treeCoords.length);
+      const tips = new THREE.InstancedMesh(snowTipGeo, puffMat, treeCoords.length);
+      treeCoords.forEach(([tx, tz], i) => {
+        dummy.position.set(tx, 0.9, tz);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        trees.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(tx, 1.52, tz);
+        dummy.updateMatrix();
+        tips.setMatrixAt(i, dummy.matrix);
+      });
+      trees.instanceMatrix.needsUpdate = true;
+      tips.instanceMatrix.needsUpdate = true;
+      this.themeDecorGroup.add(trees, tips);
+    } else if (theme.decorStyle === 'jungleFoliage') {
+      // Lush 3D emerald moss bushes & golden temple corner accents on wall tops!
+      const bushGeo = new THREE.DodecahedronGeometry(0.24, 0);
+      const bushMat = new THREE.MeshStandardMaterial({
+        color: 0x3be05f,
+        emissive: 0x0f5c22,
+        emissiveIntensity: 0.45,
+        roughness: 0.65,
+      });
+      const foliageTiles = wallTiles.filter((t) => ((t.x * 11 + t.y * 5) % 4 === 0));
+      const bushes = new THREE.InstancedMesh(bushGeo, bushMat, foliageTiles.length);
+      foliageTiles.forEach((t, i) => {
+        const sc = 0.75 + ((t.x * 3 + t.y) % 4) * 0.16;
+        dummy.position.set(t.x, 0.68, t.y);
+        dummy.rotation.set(0.3 * i, 0.7 * i, 0);
+        dummy.scale.set(sc * 1.15, sc * 0.62, sc * 1.15);
+        dummy.updateMatrix();
+        bushes.setMatrixAt(i, dummy.matrix);
+      });
+      bushes.instanceMatrix.needsUpdate = true;
+      this.themeDecorGroup.add(bushes);
+
+      // Stylized golden Mayan obelisks flanking outside the temple maze
+      const totemCoords = [[-2.1, 6], [-2.1, 24], [COLS + 1.1, 6], [COLS + 1.1, 24]];
+      const totemGeo = new THREE.CylinderGeometry(0.32, 0.52, 1.7, 4);
+      const totemMat = new THREE.MeshStandardMaterial({
+        color: 0xd4a442,
+        emissive: 0x5c3c08,
+        emissiveIntensity: 0.45,
+        roughness: 0.5,
+      });
+      const totems = new THREE.InstancedMesh(totemGeo, totemMat, totemCoords.length);
+      totemCoords.forEach(([tx, tz], i) => {
+        dummy.position.set(tx, 0.85, tz);
+        dummy.rotation.set(0, Math.PI / 4, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        totems.setMatrixAt(i, dummy.matrix);
+      });
+      totems.instanceMatrix.needsUpdate = true;
+      this.themeDecorGroup.add(totems);
+    } else if (theme.decorStyle === 'scifiConduits') {
+      // Glowing holographic energy nodes spaced cleanly along corridor wall hubs!
+      const nodeGeo = new THREE.OctahedronGeometry(0.15, 0);
+      const nodeMat = new THREE.MeshStandardMaterial({
+        color: 0x4affdf,
+        emissive: 0x00f5c8,
+        emissiveIntensity: 1.5,
+        roughness: 0.12,
+        metalness: 0.3,
+      });
+      const nodeTiles = wallTiles.filter((t) => ((t.x % 3 === 0 && t.y % 3 === 0)));
+      const nodes = new THREE.InstancedMesh(nodeGeo, nodeMat, nodeTiles.length);
+      nodeTiles.forEach((t, i) => {
+        dummy.position.set(t.x, 0.74, t.y);
+        dummy.rotation.set(0, Math.PI / 4, 0);
+        dummy.scale.set(1, 1.15, 1);
+        dummy.updateMatrix();
+        nodes.setMatrixAt(i, dummy.matrix);
+      });
+      nodes.instanceMatrix.needsUpdate = true;
+      this.themeDecorGroup.add(nodes);
+    } else if (theme.decorStyle === 'volcanoCracks') {
+      // Glowing molten obsidian-magma crystal vents along wall ridges!
+      const crystalGeo = new THREE.ConeGeometry(0.16, 0.34, 5);
+      const crystalMat = new THREE.MeshStandardMaterial({
+        color: 0xffa629,
+        emissive: 0xff4500,
+        emissiveIntensity: 1.6,
+        roughness: 0.25,
+      });
+      const ventTiles = wallTiles.filter((t) => ((t.x * 5 + t.y * 9) % 5 === 0));
+      const vents = new THREE.InstancedMesh(crystalGeo, crystalMat, ventTiles.length);
+      ventTiles.forEach((t, i) => {
+        dummy.position.set(t.x, 0.72, t.y);
+        dummy.rotation.set(0.12, i * 0.9, 0);
+        dummy.scale.set(1, 0.85 + (i % 3) * 0.25, 1);
+        dummy.updateMatrix();
+        vents.setMatrixAt(i, dummy.matrix);
+      });
+      vents.instanceMatrix.needsUpdate = true;
+      this.themeDecorGroup.add(vents);
+    }
   }
 
   rebuildPellets() {
@@ -375,12 +630,7 @@ export class PacmanScene {
     this.powerMeshes.clear();
 
     const dotGeo = new THREE.SphereGeometry(0.145, 10, 10);
-    const dotMat = new THREE.MeshStandardMaterial({
-      color: 0xffe4b8,
-      emissive: 0xffb866,
-      emissiveIntensity: 0.85,
-      roughness: 0.25,
-    });
+    const dotMat = this.dotMat;
 
     const powerGeo = new THREE.SphereGeometry(0.32, 16, 16);
     const powerMat = new THREE.MeshStandardMaterial({
@@ -814,7 +1064,8 @@ export class PacmanScene {
   }
 
   bindEngineEvents() {
-    this.engine.on('mazeReset', () => {
+    this.engine.on('mazeReset', ({ level }) => {
+      this.applyThemeForLevel(level || this.engine.level);
       this.rebuildPellets();
       this.clearTransients();
     });
@@ -1005,6 +1256,8 @@ export class PacmanScene {
   }
 
   updateMazeEffects(dt) {
+    const theme = this.currentTheme;
+
     // Power pellet smooth pulsing
     const pulse = 1 + Math.sin(this.time * 8.0) * 0.22;
     for (const grp of this.powerMeshes.values()) {
@@ -1017,36 +1270,65 @@ export class PacmanScene {
       ring.scale.setScalar(1 + Math.sin(this.time * 4.5) * 0.05);
     }
 
+    // Animate theme-specific ambient weather particles!
+    const ambPos = this.ambGeo.attributes.position;
+    const style = theme.particleStyle;
+    for (let i = 0; i < ambPos.count; i++) {
+      let x = ambPos.getX(i);
+      let y = ambPos.getY(i);
+      let z = ambPos.getZ(i);
+      const seed = this.ambSeeds[i];
+
+      if (style === 'snowfall') {
+        y -= dt * (1.8 + (i % 4) * 0.45);
+        x += Math.sin(this.time * 1.4 + seed) * dt * 0.7;
+        if (y < 0) y = 13.5;
+      } else if (style === 'embers' || style === 'cyberData') {
+        y += dt * (1.4 + (i % 4) * 0.5);
+        x += Math.cos(this.time * 1.6 + seed) * dt * 0.4;
+        if (y > 13.5) y = 0.2;
+      } else if (style === 'fireflies') {
+        y = 1.4 + Math.sin(this.time * 1.5 + seed) * 1.1 + (i % 3) * 0.9;
+        x += Math.sin(this.time * 0.8 + seed) * dt * 0.55;
+        z += Math.cos(this.time * 0.9 + seed) * dt * 0.55;
+      } else {
+        // Gentle arcade star drift
+        y += Math.sin(this.time * 0.5 + seed) * dt * 0.15;
+      }
+      ambPos.setXYZ(i, x, y, z);
+    }
+    ambPos.needsUpdate = true;
+
     // Level Clear classic arcade flashing maze walls!
     if (this.engine.state === GAME_STATE.LEVEL_CLEAR) {
       const whiteFlash = Math.floor(this.time * 7) % 2 === 0;
       if (whiteFlash) {
-        this.wallBodyMat.color.setHex(0xcfe0ff);
+        this.wallBodyMat.color.setHex(0xe8f0ff);
         this.wallBodyMat.emissive.setHex(0x88b4ff);
         this.wallCapMat.color.setHex(0xffffff);
         this.wallCapMat.emissive.setHex(0xffffff);
       } else {
-        this.wallBodyMat.color.setHex(0x1638b8);
-        this.wallBodyMat.emissive.setHex(0x0b1f7a);
-        this.wallCapMat.color.setHex(0x3b86ff);
-        this.wallCapMat.emissive.setHex(0x2674ff);
+        this.wallBodyMat.color.setHex(theme.wallBody.color);
+        this.wallBodyMat.emissive.setHex(theme.wallBody.emissive);
+        this.wallCapMat.color.setHex(theme.wallCap.color);
+        this.wallCapMat.emissive.setHex(theme.wallCap.emissive);
       }
       return;
     }
 
-    // Energized frightened atmosphere tint on maze walls
+    // Energized frightened atmosphere tint blended cleanly over active theme's walls!
     const targetMix = this.engine.frightTimer > 0 ? 1 : 0;
     this.frightEnvMix += (targetMix - this.frightEnvMix) * Math.min(1, dt * 6);
 
-    const baseBody = new THREE.Color(0x1638b8);
-    const frightBody = new THREE.Color(0x1c1470);
+    const baseBody = new THREE.Color(theme.wallBody.color);
+    const frightBody = new THREE.Color(theme.frightBodyHex);
     this.wallBodyMat.color.copy(baseBody).lerp(frightBody, this.frightEnvMix);
-    this.wallBodyMat.emissive.setHex(this.frightEnvMix > 0.3 ? 0x1e0e6e : 0x0b1f7a);
+    this.wallBodyMat.emissive.setHex(this.frightEnvMix > 0.35 ? 0x1e0e6e : theme.wallBody.emissive);
 
-    const baseCap = new THREE.Color(0x3b86ff);
-    const frightCap = new THREE.Color(0x8a5cff);
+    const baseCap = new THREE.Color(theme.wallCap.color);
+    const frightCap = new THREE.Color(theme.frightCapHex);
     this.wallCapMat.color.copy(baseCap).lerp(frightCap, this.frightEnvMix);
-    this.wallCapMat.emissive.copy(baseCap).lerp(frightCap, this.frightEnvMix);
+    this.wallCapMat.emissive.copy(new THREE.Color(theme.wallCap.emissive)).lerp(frightCap, this.frightEnvMix);
   }
 
   updatePacmanVisuals(dt = 0.016) {

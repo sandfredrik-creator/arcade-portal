@@ -83,8 +83,9 @@ export class InputManager {
       if (this.engine.state === GAME_STATE.TITLE) {
         if (!['shift', 'control', 'alt', 'meta'].includes(k)) {
           this.callbacks.onUnlockAudio?.();
-          // Still allow HUD hotkeys C / M / J during demo without forcing start
+          // Still allow HUD hotkeys C / T / M / J during demo without forcing start
           if (k === 'c') { this.callbacks.onCamera?.(); return; }
+          if (k === 't') { this.callbacks.onTheme?.(); return; }
           if (k === 'm') { this.callbacks.onMute?.(); return; }
           if (k === 'j') { this.toggleVirtualJoystick(); return; }
           this.startFromDemo();
@@ -117,6 +118,8 @@ export class InputManager {
         this.callbacks.onPause?.();
       } else if (k === 'c') {
         this.callbacks.onCamera?.();
+      } else if (k === 't') {
+        this.callbacks.onTheme?.();
       } else if (k === 'm') {
         this.callbacks.onMute?.();
       } else if (k === 'j') {
@@ -459,6 +462,10 @@ export class InputManager {
     if (justPressed(3)) {
       this.callbacks.onUnlockAudio?.();
       this.callbacks.onCamera?.();
+    }
+    if (justPressed(2)) {
+      this.callbacks.onUnlockAudio?.();
+      this.callbacks.onTheme?.();
     }
     if (justPressed(8)) {
       this.callbacks.onUnlockAudio?.();

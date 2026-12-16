@@ -19,6 +19,7 @@ export class HudController {
     this.dangerVignetteEl = document.getElementById('danger-vignette');
 
     this.btnCam = document.getElementById('btn-camera');
+    this.btnTheme = document.getElementById('btn-theme');
     this.btnMute = document.getElementById('btn-mute');
     this.btnStick = document.getElementById('btn-stick');
     this.btnPause = document.getElementById('btn-pause');
@@ -65,6 +66,11 @@ export class HudController {
       this.cycleCamera();
     });
 
+    this.btnTheme?.addEventListener('click', () => {
+      this.sound.playUiClick();
+      this.cycleTheme();
+    });
+
     this.btnMute?.addEventListener('click', () => {
       this.sound.unlock();
       const muted = this.sound.toggleMute();
@@ -90,6 +96,19 @@ export class HudController {
     }
   }
 
+  cycleTheme() {
+    const { label } = this.scene.cycleThemeMode();
+    if (this.btnTheme) {
+      this.btnTheme.textContent = `THEME: ${label}`;
+    }
+  }
+
+  updateThemeButton() {
+    if (this.btnTheme) {
+      this.btnTheme.textContent = `THEME: ${this.scene.getThemeLabel()}`;
+    }
+  }
+
   updateMuteButton(muted) {
     if (this.btnMute) {
       this.btnMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
@@ -110,6 +129,7 @@ export class HudController {
   syncStaticDisplays() {
     const mode = this.scene.getCameraMode();
     if (this.btnCam) this.btnCam.textContent = `CAM: ${mode.label}`;
+    this.updateThemeButton();
     this.updateMuteButton(this.sound.muted);
   }
 
@@ -155,6 +175,7 @@ export class HudController {
 
     this.renderLives(e.lives);
     this.renderFruitStrip(e.level);
+    this.updateThemeButton();
 
     // Frightened energizer countdown bar
     if (this.frightWrapEl && this.frightFillEl) {
@@ -168,13 +189,14 @@ export class HudController {
       }
     }
 
-    // Center Arcade Banner ("READY!", "STAGE CLEAR!")
+    // Center Arcade Banner ("READY!" + active theme, "STAGE CLEAR!")
     if (this.bannerEl) {
+      const themeName = this.scene.getActiveTheme()?.name || 'NEON ARCADE';
       if (e.state === GAME_STATE.READY) {
-        this.bannerEl.textContent = 'READY!';
+        this.bannerEl.innerHTML = `READY!<span class="banner-sub">STAGE ${e.level} • ${themeName}</span>`;
         this.bannerEl.className = 'center-banner ready';
       } else if (e.state === GAME_STATE.LEVEL_CLEAR) {
-        this.bannerEl.textContent = `STAGE ${e.level} CLEAR!`;
+        this.bannerEl.innerHTML = `STAGE ${e.level} CLEAR!<span class="banner-sub">NEXT WORLD LOADING...</span>`;
         this.bannerEl.className = 'center-banner clear';
       } else {
         this.bannerEl.className = 'center-banner hidden';

@@ -12,7 +12,7 @@ function boot() {
   const engine = new PacmanEngine();
   const scene = new PacmanScene(container, engine);
   const sound = new SoundManager(engine);
-  const minimap = new TacticalMiniMap(minimapCanvas, engine);
+  const minimap = new TacticalMiniMap(minimapCanvas, engine, scene);
 
   let hud = null;
 
@@ -28,6 +28,10 @@ function boot() {
     onCamera: () => {
       sound.playUiClick();
       hud?.cycleCamera();
+    },
+    onTheme: () => {
+      sound.playUiClick();
+      hud?.cycleTheme();
     },
     onMute: () => {
       sound.unlock();
