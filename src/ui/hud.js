@@ -1,5 +1,4 @@
 import { GAME_STATE, getFruitForLevel } from '../game/constants.js';
-import { GHOST_STATE } from '../game/ghosts.js';
 
 export class HudController {
   constructor(engine, scene, sound, input) {
@@ -16,7 +15,6 @@ export class HudController {
     this.frightWrapEl = document.getElementById('fright-bar-wrap');
     this.frightFillEl = document.getElementById('fright-bar-fill');
     this.bannerEl = document.getElementById('center-banner');
-    this.dangerVignetteEl = document.getElementById('danger-vignette');
 
     this.btnCam = document.getElementById('btn-camera');
     this.btnTheme = document.getElementById('btn-theme');
@@ -111,7 +109,7 @@ export class HudController {
 
   updateMuteButton(muted) {
     if (this.btnMute) {
-      this.btnMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+      this.btnMute.textContent = muted ? 'SFX OFF' : 'SFX ON';
       this.btnMute.classList.toggle('muted', muted);
     }
   }
@@ -120,9 +118,8 @@ export class HudController {
     if (!this.gamepadBadge) return;
     this.gamepadBadge.classList.toggle('hidden', !connected);
     if (connected) {
-      const short = name.length > 18 ? `${name.slice(0, 16)}…` : name;
       this.gamepadBadge.title = name;
-      this.gamepadBadge.textContent = `🎮 ${short || 'PAD READY'}`;
+      this.gamepadBadge.textContent = 'PAD';
     }
   }
 
@@ -211,22 +208,6 @@ export class HudController {
     if (e.state === GAME_STATE.GAME_OVER) {
       if (this.finalScoreEl) this.finalScoreEl.textContent = String(e.score).padStart(6, '0');
       if (this.finalHighEl) this.finalHighEl.textContent = String(e.highScore).padStart(6, '0');
-    }
-
-    // Subtle Red Proximity Danger Vignette when an ACTIVE ghost gets within 4.5 tiles!
-    if (this.dangerVignetteEl) {
-      if (e.state === GAME_STATE.PLAYING) {
-        let closest = Infinity;
-        for (const g of e.ghosts) {
-          if (g.state !== GHOST_STATE.ACTIVE) continue;
-          const d = Math.hypot(g.x - e.pacman.x, g.y - e.pacman.y);
-          if (d < closest) closest = d;
-        }
-        const danger = closest < 4.5 ? Math.max(0, (4.5 - closest) / 3.5) : 0;
-        this.dangerVignetteEl.style.opacity = String(Math.min(0.82, danger * 0.85));
-      } else {
-        this.dangerVignetteEl.style.opacity = '0';
-      }
     }
   }
 }

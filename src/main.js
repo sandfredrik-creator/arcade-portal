@@ -48,28 +48,6 @@ function boot() {
 
   hud = new HudController(engine, scene, sound, input);
 
-  // Render the 4 ghost portraits on the Title Screen using our HD sprite library!
-  const castRow = document.getElementById('title-ghost-cast');
-  if (castRow) {
-    const cast = [
-      { id: 'blinky', name: 'BLINKY', nick: 'SHADOW', color: '#ff3b3b' },
-      { id: 'pinky', name: 'PINKY', nick: 'SPEEDY', color: '#ff88d1' },
-      { id: 'inky', name: 'INKY', nick: 'BASHFUL', color: '#1ef4ff' },
-      { id: 'clyde', name: 'CLYDE', nick: 'POKEY', color: '#ff9d2e' },
-    ];
-    for (const c of cast) {
-      const card = document.createElement('div');
-      card.className = 'ghost-card';
-      const imgUrl = scene.sprites.ghosts[c.id].right[0].image.toDataURL('image/png');
-      card.innerHTML = `
-        <img src="${imgUrl}" alt="${c.name}" />
-        <span class="ghost-name" style="color:${c.color}">${c.name}</span>
-        <span class="ghost-nick">"${c.nick}"</span>
-      `;
-      castRow.appendChild(card);
-    }
-  }
-
   // Responsive resize handling (desktop, iPad rotation, phone resize)
   window.addEventListener('resize', () => scene.resize());
   window.addEventListener('orientationchange', () => setTimeout(() => scene.resize(), 120));
