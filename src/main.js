@@ -44,6 +44,7 @@ function boot() {
     onGamepadStatus: (connected, name) => {
       hud?.setGamepadStatus(connected, name);
     },
+    isFpvMode: () => scene.isFpvMode(),
   });
 
   hud = new HudController(engine, scene, sound, input);

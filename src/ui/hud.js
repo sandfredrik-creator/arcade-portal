@@ -60,28 +60,33 @@ export class HudController {
     });
 
     this.btnCam?.addEventListener('click', () => {
+      this.btnCam.blur();
       this.sound.playUiClick();
       this.cycleCamera();
     });
 
     this.btnTheme?.addEventListener('click', () => {
+      this.btnTheme.blur();
       this.sound.playUiClick();
       this.cycleTheme();
     });
 
     this.btnMute?.addEventListener('click', () => {
+      this.btnMute.blur();
       this.sound.unlock();
       const muted = this.sound.toggleMute();
       this.updateMuteButton(muted);
     });
 
     this.btnStick?.addEventListener('click', () => {
+      this.btnStick.blur();
       this.sound.playUiClick();
       const visible = this.input.toggleVirtualJoystick();
       this.btnStick.classList.toggle('active', visible);
     });
 
     this.btnPause?.addEventListener('click', () => {
+      this.btnPause.blur();
       this.sound.unlock();
       this.engine.togglePause();
     });

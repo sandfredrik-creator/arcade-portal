@@ -6,6 +6,7 @@ import { MAZE_THEMES, createThemedFloorCanvas, getThemeForLevel } from './themes
 
 export const CAMERA_MODES = [
   { id: 'follow', label: 'ISO FOLLOW' },
+  { id: 'fpv', label: 'FPV' },
   { id: 'diamond', label: '45° DIAMOND' },
   { id: 'overview', label: 'FULL BOARD' },
 ];
@@ -20,6 +21,9 @@ export class PacmanScene {
     this.shakeIntensity = 0;
     this.frightEnvMix = 0;
     this.pacYaw = -Math.PI / 2; // Facing LEFT initially
+    this.fpvYaw = -Math.PI / 2;
+    this.wallHeightScale = 1.0;
+    this.currentFov = 34;
     this.camCurrentPos = new THREE.Vector3(13.5, 16, 33);
     this.camCurrentTarget = new THREE.Vector3(13.5, 0, 23);
 
@@ -49,7 +53,7 @@ export class PacmanScene {
     this.scene.background = new THREE.Color(0x050816);
     this.scene.fog = new THREE.FogExp2(0x050816, 0.015);
 
-    this.camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.5, 140);
+    this.camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.12, 140);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -211,6 +215,10 @@ export class PacmanScene {
     const capInset = 0.44;
     const dummy = new THREE.Object3D();
 
+    // Group all vertical maze wall meshes so they smoothly rise taller in FPV mode!
+    this.wallScaleGroup = new THREE.Group();
+    this.boardGroup.add(this.wallScaleGroup);
+
     // 1. Main wall pillars
     const pillarGeo = new THREE.BoxGeometry(bodyCore, wallH, bodyCore);
     const pillarInst = new THREE.InstancedMesh(pillarGeo, this.wallBodyMat, wallTiles.length);
@@ -232,7 +240,7 @@ export class PacmanScene {
     });
     pillarInst.instanceMatrix.needsUpdate = true;
     capInst.instanceMatrix.needsUpdate = true;
-    this.boardGroup.add(pillarInst, capInst);
+    this.wallScaleGroup.add(pillarInst, capInst);
 
     // 2. Horizontal wall connectors
     const hBodyGeo = new THREE.BoxGeometry(1.0, wallH, bodyCore);
@@ -254,7 +262,7 @@ export class PacmanScene {
     });
     hBodyInst.instanceMatrix.needsUpdate = true;
     hCapInst.instanceMatrix.needsUpdate = true;
-    this.boardGroup.add(hBodyInst, hCapInst);
+    this.wallScaleGroup.add(hBodyInst, hCapInst);
 
     // 3. Vertical wall connectors
     const vBodyGeo = new THREE.BoxGeometry(bodyCore, wallH, 1.0);
@@ -276,7 +284,7 @@ export class PacmanScene {
     });
     vBodyInst.instanceMatrix.needsUpdate = true;
     vCapInst.instanceMatrix.needsUpdate = true;
-    this.boardGroup.add(vBodyInst, vCapInst);
+    this.wallScaleGroup.add(vBodyInst, vCapInst);
 
     // 4. Seamless 2x2 solid block interior fills (eliminates grid gaps on thick maze blocks!)
     if (quadFills.length > 0) {
@@ -299,7 +307,7 @@ export class PacmanScene {
       });
       qBodyInst.instanceMatrix.needsUpdate = true;
       qCapInst.instanceMatrix.needsUpdate = true;
-      this.boardGroup.add(qBodyInst, qCapInst);
+      this.wallScaleGroup.add(qBodyInst, qCapInst);
     }
 
     // Ghost House glowing laser gate at (13..14, 12)
@@ -312,7 +320,7 @@ export class PacmanScene {
     });
     this.ghostGate = new THREE.Mesh(gateGeo, this.gateMat);
     this.ghostGate.position.set(13.5, 0.42, 12);
-    this.boardGroup.add(this.ghostGate);
+    this.wallScaleGroup.add(this.ghostGate);
 
     // Subtle tinted floor pad inside the Ghost House
     this.housePadMat = new THREE.MeshBasicMaterial({
@@ -342,9 +350,9 @@ export class PacmanScene {
       this.portalRings.push(ring);
     }
 
-    // Container for theme-specific 3D wall decorations & perimeter props
+    // Container for theme-specific 3D wall decorations & perimeter props (rises with walls in FPV!)
     this.themeDecorGroup = new THREE.Group();
-    this.boardGroup.add(this.themeDecorGroup);
+    this.wallScaleGroup.add(this.themeDecorGroup);
 
     // Shared pellet material so theme colors update live!
     this.dotMat = new THREE.MeshStandardMaterial({
@@ -1077,7 +1085,9 @@ export class PacmanScene {
         this.pelletGroup.remove(mesh);
         this.dotMeshes.delete(key);
       }
-      this.spawnBurst(x, 0.32, y, 0xffd873, 5, 2.2, 0.28);
+      if (!this.isFpvMode()) {
+        this.spawnBurst(x, 0.32, y, 0xffd873, 5, 2.2, 0.28);
+      }
     });
 
     this.engine.on('powerPellet', ({ x, y }) => {
@@ -1087,7 +1097,9 @@ export class PacmanScene {
         this.pelletGroup.remove(grp);
         this.powerMeshes.delete(key);
       }
-      this.spawnBurst(x, 0.45, y, 0xffe45e, 22, 5.2, 0.55);
+      if (!this.isFpvMode()) {
+        this.spawnBurst(x, 0.45, y, 0xffe45e, 22, 5.2, 0.55);
+      }
       this.spawnShockwave(x, y, 0x4caeff, 6.5, 0.6);
       this.addShake(0.32);
     });
@@ -1102,12 +1114,14 @@ export class PacmanScene {
     });
 
     this.engine.on('pacmanJump', ({ x, y }) => {
-      this.spawnBurst(x, 0.15, y, 0xfff080, 10, 2.8, 0.32);
-      this.spawnShockwave(x, y, 0xffe44d, 1.7, 0.28);
+      if (!this.isFpvMode()) {
+        this.spawnBurst(x, 0.15, y, 0xfff080, 10, 2.8, 0.32);
+        this.spawnShockwave(x, y, 0xffe44d, 1.7, 0.28);
+      }
     });
 
     this.engine.on('pacmanLand', ({ x, y, primary }) => {
-      if (primary) {
+      if (primary && !this.isFpvMode()) {
         this.spawnBurst(x, 0.1, y, 0xd8ebff, 8, 2.4, 0.26);
         this.spawnShockwave(x, y, 0x8cd8ff, 1.5, 0.22);
       }
@@ -1229,11 +1243,19 @@ export class PacmanScene {
 
   cycleCameraMode() {
     this.cameraModeIndex = (this.cameraModeIndex + 1) % CAMERA_MODES.length;
-    return CAMERA_MODES[this.cameraModeIndex];
+    const mode = CAMERA_MODES[this.cameraModeIndex];
+    if (mode.id === 'fpv') {
+      this.fpvYaw = this.pacYaw;
+    }
+    return mode;
   }
 
   getCameraMode() {
     return CAMERA_MODES[this.cameraModeIndex];
+  }
+
+  isFpvMode() {
+    return CAMERA_MODES[this.cameraModeIndex].id === 'fpv';
   }
 
   resize() {
@@ -1336,10 +1358,11 @@ export class PacmanScene {
     const isDying = this.engine.state === GAME_STATE.DYING;
     const isGhostChompPause = this.engine.state === GAME_STATE.GHOST_EATEN_PAUSE;
 
-    // Keep Pac-Man ALWAYS visible (even during the brief score freeze-frame when eating a blue ghost!)
-    this.pacGroup.visible = true;
-    this.pacShadow.visible = true;
-    this.pacAura.visible = !isDying;
+    const isFpv = this.isFpvMode();
+    // Hide Pac-Man's own 3D mesh/aura in FPV so the corridor view is 100% unobstructed!
+    this.pacGroup.visible = !isFpv || isDying;
+    this.pacShadow.visible = !isFpv;
+    this.pacAura.visible = !isFpv && !isDying;
 
     const bob = p.moving && !isDying && p.z < 0.02 ? Math.abs(Math.sin(p.mouthPhase * 0.5)) * 0.075 : 0;
     this.pacGroup.position.set(p.x, 0.62 + bob + p.z, p.y);
@@ -1603,25 +1626,84 @@ export class PacmanScene {
     const aspect = this.camera.aspect || 1;
     const isPortrait = aspect < 0.95;
 
+    // Smoothly adapt FOV & corridor wall height when entering/exiting FPV!
+    const targetFov = mode === 'fpv' ? (isPortrait ? 82 : 74) : 34;
+    if (Math.abs(this.currentFov - targetFov) > 0.05) {
+      this.currentFov += (targetFov - this.currentFov) * (1 - Math.exp(-10 * dt));
+      this.camera.fov = this.currentFov;
+      this.camera.updateProjectionMatrix();
+    }
+
+    const targetWallScale = mode === 'fpv' ? 2.15 : 1.0;
+    this.wallHeightScale += (targetWallScale - this.wallHeightScale) * (1 - Math.exp(-9 * dt));
+    if (this.wallScaleGroup) {
+      this.wallScaleGroup.scale.y = this.wallHeightScale;
+    }
+
+    // Camera shake decay
+    let shakeX = 0;
+    let shakeY = 0;
+    if (this.shakeIntensity > 0.002) {
+      shakeX = (Math.random() - 0.5) * this.shakeIntensity * (mode === 'fpv' ? 0.28 : 1.1);
+      shakeY = (Math.random() - 0.5) * this.shakeIntensity * (mode === 'fpv' ? 0.28 : 1.1);
+      this.shakeIntensity *= Math.exp(-9.0 * dt);
+    } else {
+      this.shakeIntensity = 0;
+    }
+
+    if (mode === 'fpv') {
+      // === IMMERSIVE FIRST-PERSON VIEW — DOWN INSIDE THE 3D MAZE ===
+      let targetYaw = this.fpvYaw;
+      if (p.facing === DIR.DOWN) targetYaw = 0;
+      else if (p.facing === DIR.RIGHT) targetYaw = Math.PI / 2;
+      else if (p.facing === DIR.UP) targetYaw = Math.PI;
+      else if (p.facing === DIR.LEFT) targetYaw = -Math.PI / 2;
+
+      let diff = targetYaw - this.fpvYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.fpvYaw += diff * (1 - Math.exp(-15 * dt));
+
+      const fwdX = Math.sin(this.fpvYaw);
+      const fwdZ = Math.cos(this.fpvYaw);
+
+      const walkBob = p.moving && p.z < 0.02 ? Math.sin(p.mouthPhase * 0.55) * 0.04 : 0;
+      const eyeY = 0.72 + walkBob + p.z;
+
+      // Position camera cleanly inside the corridor at Pac-Man's eye level (soaring above walls when jumping!)
+      const camX = p.x - fwdX * 0.14;
+      const camZ = p.y - fwdZ * 0.14;
+
+      // Look straight down the corridor (tilting slightly downward while high in a jump to spot ghosts below!)
+      const lookDown = p.z * 0.28;
+      const lookX = camX + fwdX * 6.0;
+      const lookY = Math.max(0.25, eyeY - 0.12 - lookDown);
+      const lookZ = camZ + fwdZ * 6.0;
+
+      // Sync camCurrentPos/Target so switching back to ISO smoothly glides out
+      this.camCurrentPos.set(camX, eyeY, camZ);
+      this.camCurrentTarget.set(lookX, lookY, lookZ);
+
+      this.camera.position.set(camX + shakeX, eyeY + shakeY, camZ);
+      this.camera.lookAt(lookX, lookY, lookZ);
+      return;
+    }
+
     const desiredTarget = new THREE.Vector3();
     const desiredPos = new THREE.Vector3();
 
     if (mode === 'follow') {
       // Classic Pac-Mania Close-Up Isometric Follow-Cam!
-      // Slight look-ahead + subtle horizontal isometric angle so every wall's 3D sides shine
       const lookAheadX = p.facing.x * 1.45;
       const lookAheadZ = p.facing.y * 1.45;
 
-      // Clamp target softly so we don't stare mostly into empty void past board edges
       const tx = THREE.MathUtils.clamp(p.x + lookAheadX, 4.5, COLS - 5.5);
       const tz = THREE.MathUtils.clamp(p.y + lookAheadZ, 4.5, ROWS - 5.0);
       desiredTarget.set(tx, 0.35, tz);
 
-      // Adjust height cleanly for portrait phones vs landscape iPads/desktops
       const zoomScale = isPortrait ? 1.24 : 1.0;
       const height = 13.8 * zoomScale;
       const zBack = 12.6 * zoomScale;
-      // Gentle isometric offset gives true 3D side-wall depth while keeping Up/Down/Left/Right 100% intuitive!
       const xSide = 3.8 * zoomScale;
 
       desiredPos.set(tx + xSide, height, tz + zBack);
@@ -1646,17 +1728,6 @@ export class PacmanScene {
     const smooth = 1 - Math.exp(-7.8 * dt);
     this.camCurrentPos.lerp(desiredPos, smooth);
     this.camCurrentTarget.lerp(desiredTarget, smooth);
-
-    // Camera shake decay
-    let shakeX = 0;
-    let shakeY = 0;
-    if (this.shakeIntensity > 0.002) {
-      shakeX = (Math.random() - 0.5) * this.shakeIntensity * 1.1;
-      shakeY = (Math.random() - 0.5) * this.shakeIntensity * 1.1;
-      this.shakeIntensity *= Math.exp(-9.0 * dt);
-    } else {
-      this.shakeIntensity = 0;
-    }
 
     this.camera.position.set(
       this.camCurrentPos.x + shakeX,

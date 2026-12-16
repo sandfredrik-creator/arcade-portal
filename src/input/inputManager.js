@@ -1,4 +1,20 @@
-import { DIR, GAME_STATE } from '../game/constants.js';
+import { DIR, GAME_STATE, oppositeDir } from '../game/constants.js';
+
+function leftOf(d) {
+  if (d === DIR.UP) return DIR.LEFT;
+  if (d === DIR.LEFT) return DIR.DOWN;
+  if (d === DIR.DOWN) return DIR.RIGHT;
+  if (d === DIR.RIGHT) return DIR.UP;
+  return DIR.LEFT;
+}
+
+function rightOf(d) {
+  if (d === DIR.UP) return DIR.RIGHT;
+  if (d === DIR.RIGHT) return DIR.DOWN;
+  if (d === DIR.DOWN) return DIR.LEFT;
+  if (d === DIR.LEFT) return DIR.UP;
+  return DIR.RIGHT;
+}
 
 export class InputManager {
   constructor(engine, callbacks) {
@@ -11,6 +27,8 @@ export class InputManager {
 
     // Held-key priority stack eliminates OS key-repeat sluggishness completely!
     this.dirKeyStack = [];
+    this.prevGamepadDir = DIR.NONE;
+    this.prevJoyDir = DIR.NONE;
 
     // Touch swipe & quick-tap jump tracking
     this.touchActive = false;
@@ -44,9 +62,23 @@ export class InputManager {
     }
   }
 
-  emitDirection(dir) {
+  emitDirection(dir, isRepeatHold = false) {
     if (!dir || dir === DIR.NONE) return;
     this.callbacks.onUnlockAudio?.();
+
+    if (this.callbacks.isFpvMode?.()) {
+      // First-Person relative steering: Left = turn left 90°, Right = turn right 90°, Up = straight, Down = 180° U-turn!
+      if (isRepeatHold) return; // Never spin in circles while holding a stick/key in FPV
+      const cur = this.engine.pacman.facing === DIR.NONE ? DIR.LEFT : this.engine.pacman.facing;
+      let worldDir = cur;
+      if (dir === DIR.LEFT) worldDir = leftOf(cur);
+      else if (dir === DIR.RIGHT) worldDir = rightOf(cur);
+      else if (dir === DIR.DOWN) worldDir = oppositeDir(cur);
+      else if (dir === DIR.UP) worldDir = cur;
+      this.engine.queueDirection(worldDir);
+      return;
+    }
+
     this.engine.queueDirection(dir);
   }
 
@@ -137,8 +169,8 @@ export class InputManager {
       const dir = this.keyToDir(e.key.toLowerCase());
       if (dir !== DIR.NONE) {
         this.dirKeyStack = this.dirKeyStack.filter((d) => d !== dir);
-        // If player is still holding a previous direction key, immediately steer that way!
-        if (this.dirKeyStack.length > 0 && this.engine.state === GAME_STATE.PLAYING) {
+        // If player is still holding a previous direction key, immediately steer that way (in non-FPV modes)
+        if (!this.callbacks.isFpvMode?.() && this.dirKeyStack.length > 0 && this.engine.state === GAME_STATE.PLAYING) {
           this.emitDirection(this.dirKeyStack[this.dirKeyStack.length - 1]);
         }
       }
@@ -289,17 +321,23 @@ export class InputManager {
       this.joyKnobEl.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
 
       if (dist >= 11) {
+        let jDir = DIR.NONE;
         if (Math.abs(dx) > Math.abs(dy)) {
-          this.emitDirection(dx > 0 ? DIR.RIGHT : DIR.LEFT);
+          jDir = dx > 0 ? DIR.RIGHT : DIR.LEFT;
         } else {
-          this.emitDirection(dy > 0 ? DIR.DOWN : DIR.UP);
+          jDir = dy > 0 ? DIR.DOWN : DIR.UP;
         }
+        this.emitDirection(jDir, jDir === this.prevJoyDir);
+        this.prevJoyDir = jDir;
+      } else {
+        this.prevJoyDir = DIR.NONE;
       }
     };
 
     const resetKnob = () => {
       this.joyActive = false;
       this.joyTouchId = null;
+      this.prevJoyDir = DIR.NONE;
       this.joyKnobEl.style.transform = 'translate(-50%, -50%)';
     };
 
@@ -439,8 +477,9 @@ export class InputManager {
     }
 
     if (dir !== DIR.NONE) {
-      this.emitDirection(dir);
+      this.emitDirection(dir, dir === this.prevGamepadDir);
     }
+    this.prevGamepadDir = dir;
 
     // 3. Action buttons: A/Cross (0), B/Circle (1), R1/RB (5) = Jump during play!
     if (justPressed(0) || justPressed(1) || justPressed(5)) {

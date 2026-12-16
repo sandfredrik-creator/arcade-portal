@@ -89,9 +89,23 @@ export class TacticalMiniMap {
       }
     }
 
-    // Pac-Man (bright glowing yellow radar marker)
+    // Pac-Man (bright glowing yellow radar marker + directional vision cone in FPV!)
     const pacX = pad + (this.engine.pacman.x + 0.5) * s;
     const pacY = pad + (this.engine.pacman.y + 0.5) * s;
+
+    if (this.scene?.isFpvMode?.()) {
+      const f = this.engine.pacman.facing;
+      const angle = Math.atan2(f.y, f.x);
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 234, 80, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(pacX, pacY);
+      ctx.arc(pacX, pacY, s * 3.8, angle - 0.55, angle + 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.shadowColor = '#ffe629';
     ctx.shadowBlur = 8;
