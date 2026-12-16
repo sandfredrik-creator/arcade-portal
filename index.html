@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#050816" />
+  <title>ISO PAC-MAN 3D — Classic Arcade Reimagined</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 3D WebGL Isometric Canvas -->
+    <div id="canvas-container" aria-label="Isometric 3D Pac-Man Game Board"></div>
+
+    <!-- Proximity Ghost Danger Edge Glow -->
+    <div id="danger-vignette" aria-hidden="true"></div>
+
+    <!-- Top Arcade HUD Bar -->
+    <header id="hud-top">
+      <div class="hud-stats">
+        <div class="stat-block">
+          <span class="stat-label">1UP</span>
+          <span id="hud-score" class="stat-value score">000000</span>
+        </div>
+        <div class="stat-block">
+          <span class="stat-label">HIGH SCORE</span>
+          <span id="hud-highscore" class="stat-value highscore">000000</span>
+        </div>
+        <div class="stat-block stage-block">
+          <span class="stat-label">STAGE</span>
+          <span id="hud-level" class="stat-value stage">1</span>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <span id="gamepad-badge" class="pill badge hidden">🎮 PAD READY</span>
+        <button id="btn-camera" class="pill btn" type="button" title="Cycle camera mode (C)">CAM: ISO FOLLOW</button>
+        <button id="btn-stick" class="pill btn" type="button" title="Toggle virtual joystick (J)">STICK</button>
+        <button id="btn-mute" class="pill btn" type="button" title="Toggle audio (M)">SFX: ON</button>
+        <button id="btn-pause" class="pill btn" type="button" title="Pause game (P)">PAUSE</button>
+      </div>
+    </header>
+
+    <!-- Sub-HUD: Lives, Frightened Energizer Timer, Fruit Strip -->
+    <div id="hud-sub">
+      <div id="hud-lives" class="lives-strip" aria-label="Lives remaining"></div>
+
+      <div id="fright-bar-wrap" class="fright-bar-wrap hidden" aria-label="Power pellet timer">
+        <span class="fright-label">POWER</span>
+        <div class="fright-track">
+          <div id="fright-bar-fill" class="fright-fill"></div>
+        </div>
+      </div>
+
+      <div id="hud-fruits" class="fruits-strip" aria-label="Stage bonus fruits"></div>
+    </div>
+
+    <!-- Center Arcade Status Banner (READY! / STAGE CLEAR!) -->
+    <div id="center-banner" class="center-banner hidden" role="status" aria-live="polite">READY!</div>
+
+    <!-- Tactical Mini-Map (Bottom-Right) -->
+    <aside id="minimap-panel" aria-label="Tactical Maze Mini-Map">
+      <div class="minimap-header">RADAR</div>
+      <canvas id="minimap-canvas"></canvas>
+    </aside>
+
+    <!-- Toggleable Floating Virtual Joystick / D-Pad (Bottom-Left) -->
+    <div id="virtual-joystick" class="virtual-joystick hidden" aria-label="Virtual Arcade Joystick">
+      <div class="joy-arrows" aria-hidden="true">
+        <span class="arrow up">▲</span>
+        <span class="arrow down">▼</span>
+        <span class="arrow left">◀</span>
+        <span class="arrow right">▶</span>
+      </div>
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+
+    <!-- Title Overlay -->
+    <section id="overlay-title" class="overlay">
+      <div class="modal-card">
+        <div class="logo-badge">CLASSIC 1980 ARCADE RULES</div>
+        <h1 class="game-title">ISO <span>PAC-MAN</span> 3D</h1>
+        <p class="subtitle">Close-up Isometric 3D Maze • Authentic Ghost AI • Cross-Platform</p>
+
+        <div id="title-ghost-cast" class="ghost-cast"></div>
+
+        <button id="btn-play" class="cta-btn" type="button">INSERT COIN / PLAY</button>
+
+        <div class="controls-grid">
+          <div class="ctrl-item"><strong>KEYBOARD</strong><span>Arrows / WASD • C Cam • P Pause</span></div>
+          <div class="ctrl-item"><strong>TOUCH (iPAD / PHONE)</strong><span>Swipe Anywhere or Tap STICK</span></div>
+          <div class="ctrl-item"><strong>GAMEPAD / STICK</strong><span>D-Pad / Analog • A Start • Y Cam</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay hidden">
+      <div class="modal-card compact">
+        <h2 class="modal-heading">PAUSED</h2>
+        <p class="subtitle">Take a breather — the ghosts are waiting.</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="cta-btn" type="button">RESUME</button>
+          <button id="btn-pause-restart" class="secondary-btn" type="button">RESTART</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay hidden">
+      <div class="modal-card compact">
+        <div class="logo-badge danger">GAME OVER</div>
+        <h2 class="modal-heading">TRY AGAIN?</h2>
+        <div class="score-summary">
+          <div>
+            <span class="stat-label">FINAL SCORE</span>
+            <strong id="final-score" class="score-big">000000</strong>
+          </div>
+          <div>
+            <span class="stat-label">HIGH SCORE</span>
+            <strong id="final-highscore" class="score-big gold">000000</strong>
+          </div>
+        </div>
+        <button id="btn-restart" class="cta-btn" type="button">PLAY AGAIN</button>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
