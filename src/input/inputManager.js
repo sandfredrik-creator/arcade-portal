@@ -9,24 +9,39 @@ export class InputManager {
     this.gamepadName = '';
     this.prevButtons = new Map();
 
-    // Swipe gesture tracking (supports continuous one-thumb steering!)
+    // Held-key priority stack eliminates OS key-repeat sluggishness completely!
+    this.dirKeyStack = [];
+
+    // Touch swipe & quick-tap jump tracking
     this.touchActive = false;
     this.touchId = null;
+    this.touchStartX = 0;
+    this.touchStartY = 0;
+    this.touchStartTime = 0;
+    this.touchSwiped = false;
     this.touchAnchorX = 0;
     this.touchAnchorY = 0;
 
-    // Floating virtual joystick state
+    // Floating virtual joystick + mobile jump button
     this.joystickVisible = false;
     this.joyActive = false;
     this.joyTouchId = null;
     this.joyBaseEl = document.getElementById('virtual-joystick');
     this.joyKnobEl = document.getElementById('joystick-knob');
+    this.jumpBtnEl = document.getElementById('btn-jump-touch');
 
     this.bindKeyboard();
     this.bindTouchSwipes();
     this.bindVirtualJoystick();
+    this.bindJumpButton();
+    this.bindAttractStart();
     this.bindGamepadEvents();
     this.bindHaptics();
+
+    // Auto-show the compact floating JUMP button on touch-capable devices (iPad/Phone)
+    if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+      this.jumpBtnEl?.classList.remove('hidden');
+    }
   }
 
   emitDirection(dir) {
@@ -35,46 +50,130 @@ export class InputManager {
     this.engine.queueDirection(dir);
   }
 
+  emitJump() {
+    this.callbacks.onUnlockAudio?.();
+    this.engine.tryJump();
+  }
+
+  startFromDemo() {
+    if (this.engine.state === GAME_STATE.TITLE) {
+      this.callbacks.onStart?.();
+      return true;
+    }
+    return false;
+  }
+
+  keyToDir(k) {
+    if (k === 'arrowup' || k === 'w') return DIR.UP;
+    if (k === 'arrowdown' || k === 's') return DIR.DOWN;
+    if (k === 'arrowleft' || k === 'a') return DIR.LEFT;
+    if (k === 'arrowright' || k === 'd') return DIR.RIGHT;
+    return DIR.NONE;
+  }
+
   bindKeyboard() {
     window.addEventListener('keydown', (e) => {
-      this.callbacks.onUnlockAudio?.();
       const k = e.key.toLowerCase();
 
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
         e.preventDefault();
       }
 
-      if (k === 'arrowup' || k === 'w') this.emitDirection(DIR.UP);
-      else if (k === 'arrowdown' || k === 's') this.emitDirection(DIR.DOWN);
-      else if (k === 'arrowleft' || k === 'a') this.emitDirection(DIR.LEFT);
-      else if (k === 'arrowright' || k === 'd') this.emitDirection(DIR.RIGHT);
-      else if (k === 'p' || k === 'escape') this.callbacks.onPause?.();
-      else if (k === 'c') this.callbacks.onCamera?.();
-      else if (k === 'm') this.callbacks.onMute?.();
-      else if (k === 'j') this.toggleVirtualJoystick();
-      else if (k === 'enter' || k === ' ') {
-        if (this.engine.state === GAME_STATE.TITLE || this.engine.state === GAME_STATE.GAME_OVER) {
+      // On classic silent demo start screen: ANY key starts the game!
+      if (this.engine.state === GAME_STATE.TITLE) {
+        if (!['shift', 'control', 'alt', 'meta'].includes(k)) {
+          this.callbacks.onUnlockAudio?.();
+          // Still allow HUD hotkeys C / M / J during demo without forcing start
+          if (k === 'c') { this.callbacks.onCamera?.(); return; }
+          if (k === 'm') { this.callbacks.onMute?.(); return; }
+          if (k === 'j') { this.toggleVirtualJoystick(); return; }
+          this.startFromDemo();
+        }
+        return;
+      }
+
+      this.callbacks.onUnlockAudio?.();
+
+      // Ignore OS key-repeat events so holding one key never overrides a freshly pressed turn!
+      if (e.repeat) return;
+
+      const dir = this.keyToDir(k);
+      if (dir !== DIR.NONE) {
+        this.dirKeyStack = this.dirKeyStack.filter((d) => d !== dir);
+        this.dirKeyStack.push(dir);
+        this.emitDirection(dir);
+        return;
+      }
+
+      if (k === ' ' || k === 'shift') {
+        if (this.engine.state === GAME_STATE.GAME_OVER) {
+          this.callbacks.onStart?.();
+        } else if (this.engine.state === GAME_STATE.PAUSED) {
+          this.callbacks.onPause?.();
+        } else {
+          this.emitJump();
+        }
+      } else if (k === 'p' || k === 'escape') {
+        this.callbacks.onPause?.();
+      } else if (k === 'c') {
+        this.callbacks.onCamera?.();
+      } else if (k === 'm') {
+        this.callbacks.onMute?.();
+      } else if (k === 'j') {
+        this.toggleVirtualJoystick();
+      } else if (k === 'enter') {
+        if (this.engine.state === GAME_STATE.GAME_OVER) {
           this.callbacks.onStart?.();
         } else if (this.engine.state === GAME_STATE.PAUSED) {
           this.callbacks.onPause?.();
         }
       }
     }, { passive: false });
+
+    window.addEventListener('keyup', (e) => {
+      const dir = this.keyToDir(e.key.toLowerCase());
+      if (dir !== DIR.NONE) {
+        this.dirKeyStack = this.dirKeyStack.filter((d) => d !== dir);
+        // If player is still holding a previous direction key, immediately steer that way!
+        if (this.dirKeyStack.length > 0 && this.engine.state === GAME_STATE.PLAYING) {
+          this.emitDirection(this.dirKeyStack[this.dirKeyStack.length - 1]);
+        }
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      this.dirKeyStack = [];
+    });
+  }
+
+  bindAttractStart() {
+    const attractEl = document.getElementById('overlay-title');
+    if (attractEl) {
+      attractEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        this.startFromDemo();
+      });
+    }
   }
 
   bindTouchSwipes() {
     const surface = document.getElementById('canvas-container');
     if (!surface) return;
 
-    const SWIPE_THRESHOLD = 20;
+    const SWIPE_THRESHOLD = 14; // Tight, immediate swipe sensitivity!
 
     surface.addEventListener('touchstart', (e) => {
       this.callbacks.onUnlockAudio?.();
+      if (this.startFromDemo()) return;
       if (this.joyActive) return;
       const t = e.changedTouches[0];
       if (!t) return;
       this.touchActive = true;
       this.touchId = t.identifier;
+      this.touchStartX = t.clientX;
+      this.touchStartY = t.clientY;
+      this.touchStartTime = performance.now();
+      this.touchSwiped = false;
       this.touchAnchorX = t.clientX;
       this.touchAnchorY = t.clientY;
     }, { passive: true });
@@ -89,12 +188,12 @@ export class InputManager {
         const dist = Math.hypot(dx, dy);
 
         if (dist >= SWIPE_THRESHOLD) {
+          this.touchSwiped = true;
           if (Math.abs(dx) > Math.abs(dy)) {
             this.emitDirection(dx > 0 ? DIR.RIGHT : DIR.LEFT);
           } else {
             this.emitDirection(dy > 0 ? DIR.DOWN : DIR.UP);
           }
-          // Re-anchor smoothly so the player can steer continuously without lifting their thumb!
           this.touchAnchorX = t.clientX;
           this.touchAnchorY = t.clientY;
         }
@@ -104,6 +203,12 @@ export class InputManager {
     const endTouch = (e) => {
       for (const t of e.changedTouches) {
         if (t.identifier === this.touchId) {
+          const elapsed = performance.now() - this.touchStartTime;
+          const totalDist = Math.hypot(t.clientX - this.touchStartX, t.clientY - this.touchStartY);
+          // Quick tap anywhere on screen jumps!
+          if (!this.touchSwiped && totalDist < 12 && elapsed < 240 && this.engine.state === GAME_STATE.PLAYING) {
+            this.emitJump();
+          }
           this.touchActive = false;
           this.touchId = null;
         }
@@ -112,13 +217,14 @@ export class InputManager {
     surface.addEventListener('touchend', endTouch, { passive: true });
     surface.addEventListener('touchcancel', endTouch, { passive: true });
 
-    // Also support mouse drag steering on desktop/hybrid touchscreen laptops!
+    // Desktop mouse click/drag steering + demo start
     let mouseDown = false;
     let mx = 0;
     let my = 0;
     surface.addEventListener('pointerdown', (e) => {
       this.callbacks.onUnlockAudio?.();
       if (e.pointerType === 'touch') return;
+      if (this.startFromDemo()) return;
       mouseDown = true;
       mx = e.clientX;
       my = e.clientY;
@@ -127,7 +233,7 @@ export class InputManager {
       if (!mouseDown || e.pointerType === 'touch') return;
       const dx = e.clientX - mx;
       const dy = e.clientY - my;
-      if (Math.hypot(dx, dy) >= 24) {
+      if (Math.hypot(dx, dy) >= 18) {
         if (Math.abs(dx) > Math.abs(dy)) this.emitDirection(dx > 0 ? DIR.RIGHT : DIR.LEFT);
         else this.emitDirection(dy > 0 ? DIR.DOWN : DIR.UP);
         mx = e.clientX;
@@ -142,7 +248,22 @@ export class InputManager {
     if (this.joyBaseEl) {
       this.joyBaseEl.classList.toggle('hidden', !this.joystickVisible);
     }
+    if (this.jumpBtnEl) {
+      const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      this.jumpBtnEl.classList.toggle('hidden', !this.joystickVisible && !isTouch);
+    }
     return this.joystickVisible;
+  }
+
+  bindJumpButton() {
+    if (!this.jumpBtnEl) return;
+    this.jumpBtnEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.callbacks.onUnlockAudio?.();
+      if (this.startFromDemo()) return;
+      this.emitJump();
+    }, { passive: false });
   }
 
   bindVirtualJoystick() {
@@ -164,7 +285,7 @@ export class InputManager {
       const ky = Math.sin(angle) * clampedDist;
       this.joyKnobEl.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
 
-      if (dist >= 14) {
+      if (dist >= 11) {
         if (Math.abs(dx) > Math.abs(dy)) {
           this.emitDirection(dx > 0 ? DIR.RIGHT : DIR.LEFT);
         } else {
@@ -183,6 +304,7 @@ export class InputManager {
       e.preventDefault();
       e.stopPropagation();
       this.callbacks.onUnlockAudio?.();
+      if (this.startFromDemo()) return;
       this.joyActive = true;
       this.joyTouchId = e.pointerId;
       this.joyBaseEl.setPointerCapture(e.pointerId);
@@ -218,10 +340,12 @@ export class InputManager {
   }
 
   bindHaptics() {
-    this.engine.on('powerPellet', () => this.rumble(140, 0.25, 0.6));
-    this.engine.on('ghostEaten', () => this.rumble(180, 0.5, 0.85));
-    this.engine.on('fruitEaten', () => this.rumble(90, 0.18, 0.4));
-    this.engine.on('pacmanDied', () => this.rumble(420, 0.85, 0.7));
+    this.engine.on('powerPellet', ({ isDemo }) => !isDemo && this.rumble(140, 0.25, 0.6));
+    this.engine.on('ghostEaten', ({ isDemo }) => !isDemo && this.rumble(180, 0.5, 0.85));
+    this.engine.on('ghostJumped', ({ isDemo }) => !isDemo && this.rumble(75, 0.15, 0.45));
+    this.engine.on('pacmanLand', ({ primary, isDemo }) => !isDemo && primary && this.rumble(45, 0.12, 0.22));
+    this.engine.on('fruitEaten', ({ isDemo }) => !isDemo && this.rumble(90, 0.18, 0.4));
+    this.engine.on('pacmanDied', ({ isDemo }) => !isDemo && this.rumble(420, 0.85, 0.7));
   }
 
   rumble(durationMs, strong, weak) {
@@ -237,7 +361,7 @@ export class InputManager {
           weakMagnitude: weak,
         }).catch(() => {});
       } catch {
-        // Not supported on this browser/gamepad
+        // Ignore unsupported rumble
       }
     }
   }
@@ -273,16 +397,29 @@ export class InputManager {
     const wasPressed = (idx) => Boolean(this.prevButtons.get(idx));
     const justPressed = (idx) => isPressed(idx) && !wasPressed(idx);
 
-    // 1. D-Pad buttons (standard mapping: 12=Up, 13=Down, 14=Left, 15=Right)
+    // On silent demo start screen: pressing ANY gamepad button immediately starts the game!
+    if (this.engine.state === GAME_STATE.TITLE) {
+      for (let i = 0; i < b.length; i++) {
+        if (justPressed(i)) {
+          this.callbacks.onUnlockAudio?.();
+          this.startFromDemo();
+          break;
+        }
+      }
+      for (let i = 0; i < b.length; i++) this.prevButtons.set(i, isPressed(i));
+      return;
+    }
+
+    // 1. D-Pad buttons (12=Up, 13=Down, 14=Left, 15=Right)
     let dir = DIR.NONE;
     if (isPressed(12)) dir = DIR.UP;
     else if (isPressed(13)) dir = DIR.DOWN;
     else if (isPressed(14)) dir = DIR.LEFT;
     else if (isPressed(15)) dir = DIR.RIGHT;
 
-    // 2. Left Analog Stick (axes 0, 1) & Right Analog Stick (axes 2, 3)
+    // 2. Left / Right Analog Stick (tighter 0.28 deadzone for instant snap!)
     if (dir === DIR.NONE && activePad.axes && activePad.axes.length >= 2) {
-      const deadzone = 0.34;
+      const deadzone = 0.28;
       const ax = activePad.axes[0] || 0;
       const ay = activePad.axes[1] || 0;
       if (Math.hypot(ax, ay) > deadzone) {
@@ -302,12 +439,20 @@ export class InputManager {
       this.emitDirection(dir);
     }
 
-    // 3. Action buttons (edge-triggered)
-    if (justPressed(0) || justPressed(9)) {
+    // 3. Action buttons: A/Cross (0), B/Circle (1), R1/RB (5) = Jump during play!
+    if (justPressed(0) || justPressed(1) || justPressed(5)) {
       this.callbacks.onUnlockAudio?.();
-      if (this.engine.state === GAME_STATE.TITLE || this.engine.state === GAME_STATE.GAME_OVER) {
+      if (this.engine.state === GAME_STATE.GAME_OVER) {
         this.callbacks.onStart?.();
-      } else if (justPressed(9)) {
+      } else if (this.engine.state === GAME_STATE.PLAYING) {
+        this.emitJump();
+      }
+    }
+    if (justPressed(9)) {
+      this.callbacks.onUnlockAudio?.();
+      if (this.engine.state === GAME_STATE.GAME_OVER) {
+        this.callbacks.onStart?.();
+      } else {
         this.callbacks.onPause?.();
       }
     }
@@ -320,7 +465,6 @@ export class InputManager {
       this.callbacks.onMute?.();
     }
 
-    // Record button state for next frame
     for (let i = 0; i < b.length; i++) {
       this.prevButtons.set(i, isPressed(i));
     }

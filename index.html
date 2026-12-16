@@ -78,21 +78,25 @@
       <div id="joystick-knob" class="joystick-knob"></div>
     </div>
 
-    <!-- Title Overlay -->
-    <section id="overlay-title" class="overlay">
-      <div class="modal-card">
-        <div class="logo-badge">CLASSIC 1980 ARCADE RULES</div>
-        <h1 class="game-title">ISO <span>PAC-MAN</span> 3D</h1>
-        <p class="subtitle">Close-up Isometric 3D Maze • Authentic Ghost AI • Cross-Platform</p>
+    <!-- Floating Touch Jump Button -->
+    <button id="btn-jump-touch" class="jump-touch-btn hidden" type="button" aria-label="Jump">JUMP</button>
 
-        <div id="title-ghost-cast" class="ghost-cast"></div>
+    <!-- Classic Silent Arcade Attract / Demo Start Overlay (unobtrusive so live 3D demo shines!) -->
+    <section id="overlay-title" class="attract-overlay">
+      <div class="attract-header">
+        <span class="demo-pill">● DEMO MODE</span>
+        <h1 class="attract-title">ISO <span>PAC-MAN</span> 3D</h1>
+      </div>
 
-        <button id="btn-play" class="cta-btn" type="button">INSERT COIN / PLAY</button>
-
-        <div class="controls-grid">
-          <div class="ctrl-item"><strong>KEYBOARD</strong><span>Arrows / WASD • C Cam • P Pause</span></div>
-          <div class="ctrl-item"><strong>TOUCH (iPAD / PHONE)</strong><span>Swipe Anywhere or Tap STICK</span></div>
-          <div class="ctrl-item"><strong>GAMEPAD / STICK</strong><span>D-Pad / Analog • A Start • Y Cam</span></div>
+      <div class="attract-footer">
+        <div id="title-ghost-cast" class="ghost-cast attract-cast"></div>
+        <button id="btn-play" class="attract-prompt" type="button">PRESS ANY KEY, TAP, OR BUTTON TO START</button>
+        <div class="attract-hints">
+          <span><strong>MOVE</strong> Arrows / WASD / Swipe / Stick</span>
+          <span>•</span>
+          <span><strong>JUMP GHOSTS</strong> Space / Tap / A</span>
+          <span>•</span>
+          <span><strong>CAM</strong> C / Y</span>
         </div>
       </div>
     </section>

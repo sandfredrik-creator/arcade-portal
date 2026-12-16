@@ -665,11 +665,32 @@ export class PacmanScene {
       this.addShake(0.32);
     });
 
-    this.engine.on('ghostEaten', ({ ghost, points, x, y }) => {
+    this.engine.on('ghostEaten', ({ points, x, y, isDemo }) => {
       this.spawnBurst(x, 0.65, y, 0x4ef6ff, 26, 6.2, 0.65);
       this.spawnShockwave(x, y, 0x4ef6ff, 4.4, 0.48);
-      this.spawnPopup(x, y, String(points), '#52f7ff');
-      this.addShake(0.42);
+      if (!isDemo) {
+        this.spawnPopup(x, y, String(points), '#52f7ff');
+        this.addShake(0.42);
+      }
+    });
+
+    this.engine.on('pacmanJump', ({ x, y }) => {
+      this.spawnBurst(x, 0.15, y, 0xfff080, 10, 2.8, 0.32);
+      this.spawnShockwave(x, y, 0xffe44d, 1.7, 0.28);
+    });
+
+    this.engine.on('pacmanLand', ({ x, y, primary }) => {
+      if (primary) {
+        this.spawnBurst(x, 0.1, y, 0xd8ebff, 8, 2.4, 0.26);
+        this.spawnShockwave(x, y, 0x8cd8ff, 1.5, 0.22);
+      }
+    });
+
+    this.engine.on('ghostJumped', ({ points, x, y, isDemo }) => {
+      this.spawnBurst(x, 1.05, y, 0x7eff9b, 14, 4.2, 0.42);
+      if (!isDemo) {
+        this.spawnPopup(x, y, `+${points}`, '#7eff9b');
+      }
     });
 
     this.engine.on('fruitSpawned', ({ x, y, color }) => {
@@ -861,11 +882,17 @@ export class PacmanScene {
     this.pacShadow.visible = !hideForGhostScore;
     this.pacAura.visible = !hideForGhostScore && !isDying;
 
-    const bob = p.moving && !isDying ? Math.abs(Math.sin(p.mouthPhase * 0.5)) * 0.075 : 0;
-    this.pacGroup.position.set(p.x, 0.62 + bob, p.y);
+    const bob = p.moving && !isDying && p.z < 0.02 ? Math.abs(Math.sin(p.mouthPhase * 0.5)) * 0.075 : 0;
+    this.pacGroup.position.set(p.x, 0.62 + bob + p.z, p.y);
     this.pacShadow.position.set(p.x, 0.025, p.y);
+    // Shrink and soften floor shadow realistically as Pac-Man jumps higher!
+    const shadowScale = Math.max(0.42, 1.0 - p.z * 0.34);
+    this.pacShadow.scale.setScalar(shadowScale);
+    this.pacShadow.material.opacity = Math.max(0.22, 0.58 - p.z * 0.22);
+
     this.pacAura.position.set(p.x, 0.03, p.y);
-    this.pacLight.position.set(p.x, 1.45, p.y);
+    this.pacAura.scale.setScalar(1.0 + p.z * 0.22);
+    this.pacLight.position.set(p.x, 1.45 + p.z, p.y);
 
     // Compute exact target yaw (+Z forward) matching direction of movement
     let targetYaw = this.pacYaw;
@@ -885,28 +912,33 @@ export class PacmanScene {
       const sc = prog > 0.78 ? Math.max(0.01, 1 - (prog - 0.78) / 0.22) : 1;
       this.pacGroup.scale.setScalar(sc);
     } else {
-      // Shortest-angle snappy yaw turn toward direction of movement
+      // Ultra-snappy shortest-angle yaw turn toward direction of movement
       let diff = targetYaw - this.pacYaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      const turnBlend = 1 - Math.exp(-26 * dt);
+      const turnBlend = 1 - Math.exp(-44 * dt);
       this.pacYaw += diff * turnBlend;
 
-      this.pacGroup.rotation.set(0, this.pacYaw, 0);
-      this.pacGroup.scale.setScalar(1);
+      // Subtle playful jump pitch tilt (nose up on takeoff, slight nose-down on descent)
+      const jumpPitch = p.jumpPhase === 'air' ? THREE.MathUtils.clamp(-p.vz * 0.038, -0.32, 0.28) : 0;
+      this.pacGroup.rotation.order = 'YXZ';
+      this.pacGroup.rotation.set(jumpPitch, this.pacYaw, 0);
+
+      // Tactile squash-and-stretch on jump launch and landing bounce!
+      const sy = 1 + p.squash;
+      const sxz = 1 - p.squash * 0.5;
+      this.pacGroup.scale.set(sxz, sy, sxz);
 
       // Smooth full-3D hinged jaw chomp animation
-      const isReadyOrTitle =
-        this.engine.state === GAME_STATE.READY || this.engine.state === GAME_STATE.TITLE;
-      const chomp = isReadyOrTitle ? 0.14 : (Math.sin(p.mouthPhase * 1.15) * 0.5 + 0.5);
-      const jawAngle = 0.04 + chomp * 0.58; // Opens up to ~67° full 3D wedge!
+      const isReady = this.engine.state === GAME_STATE.READY;
+      const chomp = isReady ? 0.14 : (Math.sin(p.mouthPhase * 1.15) * 0.5 + 0.5);
+      const jawAngle = 0.04 + chomp * 0.58;
       this.pacUpperJaw.rotation.x = -jawAngle;
       this.pacLowerJaw.rotation.x = jawAngle;
 
       // Subtle eye glance ahead (and slight peek toward buffered turn if queued!)
       let glanceX = 0;
       if (p.nextDir !== DIR.NONE && p.nextDir !== p.facing) {
-        // Cross product in XZ plane determines left vs right glance in local Pac-Man space
         const cross = p.facing.x * p.nextDir.y - p.facing.y * p.nextDir.x;
         glanceX = cross > 0 ? -0.022 : cross < 0 ? 0.022 : 0;
       }
@@ -1116,16 +1148,7 @@ export class PacmanScene {
       desiredPos.set(cx, 38.5 * distScale, cz + 25.5 * distScale);
     }
 
-    // Subtle slow dramatic orbit when on Title screen
-    if (this.engine.state === GAME_STATE.TITLE) {
-      const cx = (COLS - 1) / 2;
-      const cz = 17.5;
-      const angle = Math.sin(this.time * 0.25) * 0.35;
-      desiredTarget.set(cx, 0.4, cz);
-      desiredPos.set(cx + Math.sin(angle) * 14, 19, cz + 17);
-    }
-
-    const smooth = 1 - Math.exp(-6.5 * dt);
+    const smooth = 1 - Math.exp(-7.8 * dt);
     this.camCurrentPos.lerp(desiredPos, smooth);
     this.camCurrentTarget.lerp(desiredTarget, smooth);
 

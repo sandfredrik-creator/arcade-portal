@@ -18,9 +18,11 @@ An isometric 3D WebGL reimagining of the classic 1980 Namco arcade **Pac-Man**, 
   - **Pac-Mania Close-Up Isometric Follow-Cam** by default, plus one-tap camera cycling to **45° Diamond Isometric** and **Full-Board Overview**.
   - Dynamic colored ghost floor glow pools, live tactical **RADAR** mini-map, buffered turn preview arrow, power-pellet countdown bar, ghost-proximity danger vignette, particle bursts, shockwaves, and arcade stage-clear wall flashing.
 - **Playable Everywhere**
-  - **Keyboard**: Arrow Keys / WASD, `C` (Camera), `J` (Virtual Stick), `M` (Mute), `P` / `Esc` (Pause).
-  - **Touch (iPad & Phone)**: Swipe or drag-steer anywhere on screen + toggleable floating **Virtual Arcade Joystick**.
-  - **Gamepad / Joystick**: Plug-and-play Web Gamepad API (D-Pad & analog sticks, `A`/`Start` to play/pause, `Y` for camera, `Select` to mute, plus dual-rumble haptic feedback).
+  - **Keyboard**: Arrow Keys / WASD, `Space` / `Shift` (Jump Ghosts), `C` (Camera), `J` (Virtual Stick), `M` (Mute), `P` / `Esc` (Pause).
+  - **Touch (iPad & Phone)**: Swipe or drag-steer anywhere on screen, quick tap or hit `JUMP` to leap over ghosts, plus toggleable floating **Virtual Arcade Joystick**.
+  - **Gamepad / Joystick**: Plug-and-play Web Gamepad API (D-Pad & analog sticks, `A`/`B`/`R1` to jump, `Start` to pause, `Y` for camera, `Select` to mute, plus dual-rumble haptic feedback).
+- **Classic Silent Demo Attract Mode**
+  - Opens directly into a live, silent AI-piloted demo run on the 3D board until you press any key, tap, or gamepad button to start.
 - **Audio**
   - Bundled CC0 `.wav` retro arcade SFX from Juhani Junkala's *Essential Retro Video Game Sound Effects Collection* (works natively on iOS/iPadOS/Android/Desktop), paired with Web Audio procedural synthesis for waka-waka, 4-stage accelerating ghost siren, power-pellet warble, retreating eyes hum, start jingle, and death sweep.
 

@@ -368,6 +368,145 @@ body,
   pointer-events: none;
 }
 
+/* Floating Touch Jump Button */
+.jump-touch-btn {
+  position: fixed;
+  right: calc(174px + var(--safe-right));
+  bottom: calc(28px + var(--safe-bottom));
+  z-index: 15;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 234, 92, 0.85);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 232, 92, 0.92), rgba(226, 154, 0, 0.88));
+  color: #161104;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  box-shadow: 0 6px 22px rgba(255, 210, 32, 0.45);
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.08s ease;
+}
+
+.jump-touch-btn:active {
+  transform: scale(0.91);
+}
+
+/* Classic Silent Arcade Attract Mode Overlay (lets live 3D demo shine unobstructed!) */
+.attract-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(108px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
+  pointer-events: none;
+}
+
+.attract-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 26px 12px;
+  border-radius: 18px;
+  background: rgba(6, 11, 30, 0.58);
+  border: 1px solid rgba(88, 156, 255, 0.35);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.demo-pill {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  color: #ff6987;
+  animation: blinkPrompt 1.3s ease-in-out infinite;
+}
+
+.attract-title {
+  font-size: clamp(26px, 5vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.75);
+}
+
+.attract-title span {
+  color: var(--pac-yellow);
+  text-shadow: 0 0 24px rgba(255, 224, 41, 0.75);
+}
+
+.attract-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 580px;
+  pointer-events: auto;
+}
+
+.attract-cast {
+  margin-bottom: 2px;
+  gap: 8px;
+}
+
+.attract-cast .ghost-card {
+  padding: 6px 10px;
+  background: rgba(7, 13, 34, 0.68);
+  border-color: rgba(88, 156, 255, 0.25);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.attract-cast .ghost-card img {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 2px;
+}
+
+.attract-prompt {
+  padding: 13px 26px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 232, 74, 0.88);
+  background: rgba(8, 15, 40, 0.82);
+  color: var(--pac-yellow);
+  font-size: clamp(12px, 2.3vw, 15px);
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-shadow: 0 0 16px rgba(255, 224, 41, 0.7);
+  box-shadow: 0 0 28px rgba(255, 214, 34, 0.35);
+  cursor: pointer;
+  animation: blinkPrompt 1.15s ease-in-out infinite;
+}
+
+.attract-hints {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(6, 11, 30, 0.68);
+  border: 1px solid rgba(88, 156, 255, 0.25);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.attract-hints strong {
+  color: var(--neon-cyan);
+  margin-right: 3px;
+}
+
+@keyframes blinkPrompt {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.58; transform: scale(0.985); }
+}
+
 /* Fullscreen Modal Overlays */
 .overlay {
   position: fixed;
@@ -609,6 +748,16 @@ body,
   .joystick-knob {
     width: 48px;
     height: 48px;
+  }
+  .jump-touch-btn {
+    right: calc(132px + var(--safe-right));
+    bottom: calc(24px + var(--safe-bottom));
+    width: 68px;
+    height: 68px;
+    font-size: 12px;
+  }
+  .attract-cast {
+    display: none;
   }
   .controls-grid {
     grid-template-columns: 1fr;

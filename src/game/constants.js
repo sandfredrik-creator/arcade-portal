@@ -160,8 +160,8 @@ export function getFruitForLevel(level) {
   return FRUIT_TABLE[idx];
 }
 
-// Base speed in tiles per second (100% arcade speed ~ 9.45 tiles/sec -> tuned for crisp 60fps feel at 8.8 tiles/s)
-export const BASE_SPEED = 8.6;
+// Base speed in tiles per second (100% arcade speed ~ 9.45 tiles/sec -> crisp 9.2 tiles/s feel)
+export const BASE_SPEED = 9.2;
 
 export function getLevelSpec(level) {
   if (level === 1) {
@@ -219,6 +219,7 @@ export const SCORE = {
   DOT: 10,
   POWER: 50,
   GHOST_BASE: 200,
+  JUMP_BONUS: 50,
   EXTRA_LIFE: 10000,
 };
 

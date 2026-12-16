@@ -13,6 +13,8 @@ const SFX_FILES = {
   death_hit: 'assets/sfx/death_hit.wav',
   blip_a: 'assets/sfx/blip_a.wav',
   blip_b: 'assets/sfx/blip_b.wav',
+  jump: 'assets/sfx/jump.wav',
+  land: 'assets/sfx/land.wav',
 };
 
 export class SoundManager {
@@ -280,20 +282,72 @@ export class SoundManager {
 
   bindEngineEvents() {
     this.engine.on('gameStart', () => this.playStartJingle());
-    this.engine.on('dotEaten', ({ toggle }) => this.playWaka(toggle));
-    this.engine.on('powerPellet', () => this.playSample('power_pellet', 0.45, 1.0));
-    this.engine.on('ghostEaten', ({ combo }) => {
+    this.engine.on('dotEaten', ({ toggle, isDemo }) => {
+      if (isDemo) return;
+      this.playWaka(toggle);
+    });
+    this.engine.on('powerPellet', ({ isDemo }) => {
+      if (isDemo) return;
+      this.playSample('power_pellet', 0.45, 1.0);
+    });
+    this.engine.on('ghostEaten', ({ combo, isDemo }) => {
+      if (isDemo) return;
       const rate = 1.0 + Math.min(combo - 1, 3) * 0.16;
       this.playSample('eat_ghost', 0.55, rate);
     });
-    this.engine.on('fruitEaten', () => this.playSample('eat_fruit', 0.52, 1.0));
-    this.engine.on('extraLife', () => this.playSample('extra_life', 0.6, 1.0));
-    this.engine.on('levelClear', () => this.playSample('level_clear', 0.55, 1.0));
-    this.engine.on('warp', () => this.playSample('warp', 0.25, 1.15));
-    this.engine.on('pacmanDied', () => this.playDeath());
+    this.engine.on('ghostJumped', ({ isDemo }) => {
+      if (isDemo) return;
+      this.playSample('eat_fruit', 0.34, 1.38);
+    });
+    this.engine.on('pacmanJump', ({ isDemo }) => {
+      if (isDemo) return;
+      if (!this.playSample('jump', 0.42, 1.08)) {
+        this.playJumpSynth();
+      }
+    });
+    this.engine.on('pacmanLand', ({ primary, isDemo }) => {
+      if (isDemo || !primary) return;
+      this.playSample('land', 0.24, 1.05);
+    });
+    this.engine.on('fruitEaten', ({ isDemo }) => {
+      if (isDemo) return;
+      this.playSample('eat_fruit', 0.52, 1.0);
+    });
+    this.engine.on('extraLife', ({ isDemo }) => {
+      if (isDemo) return;
+      this.playSample('extra_life', 0.6, 1.0);
+    });
+    this.engine.on('levelClear', ({ isDemo }) => {
+      if (isDemo) return;
+      this.playSample('level_clear', 0.55, 1.0);
+    });
+    this.engine.on('warp', ({ isDemo }) => {
+      if (isDemo) return;
+      this.playSample('warp', 0.25, 1.15);
+    });
+    this.engine.on('pacmanDied', ({ isDemo }) => {
+      if (isDemo) return;
+      this.playDeath();
+    });
     this.engine.on('pauseChanged', ({ paused }) => {
       this.playSample(paused ? 'pause_in' : 'pause_out', 0.42, 1.0);
     });
+  }
+
+  playJumpSynth() {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(660, now + 0.14);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.17);
   }
 
   playUiClick() {
