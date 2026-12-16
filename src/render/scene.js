@@ -573,6 +573,192 @@ export class PacmanScene {
     this.scene.add(group);
   }
 
+  buildGhostSkirtGeometry(radius, height, lobes = 6) {
+    // Sculpted 3D rounded bell skirt with smooth undulating 3D scalloped bottom lobes!
+    const radialSegs = 54;
+    const heightSegs = 12;
+    const geo = new THREE.CylinderGeometry(radius, radius * 1.09, height, radialSegs, heightSegs, true);
+    const pos = geo.attributes.position;
+
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const theta = Math.atan2(vz, vx);
+      // t = 0 at top seam (meets dome), t = 1 at bottom hem
+      const t = THREE.MathUtils.clamp((height / 2 - vy) / height, 0, 1);
+
+      // Smoothly round/curve the skirt profile outward then tuck slightly at the very tips
+      const bellCurve = 1.0 + Math.sin(t * Math.PI * 0.85) * 0.055;
+      const wave = Math.cos(theta * lobes);
+      // Radial puff on each lobe so the skirt feels genuinely plush & 3D
+      const lobeRadial = 1.0 + (t * t) * wave * 0.065;
+      const rScale = bellCurve * lobeRadial;
+
+      // Vertical scalloped wave along the lower half of the skirt
+      const scallopDrop = (t * t) * (wave * 0.085);
+
+      pos.setXYZ(i, vx * rScale, vy - scallopDrop, vz * rScale);
+    }
+
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  buildGhost3D(ghost) {
+    // True full-3D sculpted ghost matching Pac-Man's glossy 3D proportions (local +Z = forward)
+    const R = 0.50;
+    const domeY = 0.58;
+    const skirtH = 0.50;
+
+    const group = new THREE.Group();
+    const baseColor = new THREE.Color(ghost.color);
+    const baseEmissive = baseColor.clone().multiplyScalar(0.36);
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: baseColor.clone(),
+      emissive: baseEmissive.clone(),
+      emissiveIntensity: 0.72,
+      roughness: 0.22,
+      metalness: 0.08,
+    });
+
+    const bodyGroup = new THREE.Group();
+
+    // 1. Glossy rounded upper dome
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(R, 30, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+      bodyMat
+    );
+    dome.position.y = domeY;
+    dome.castShadow = true;
+    dome.receiveShadow = true;
+    bodyGroup.add(dome);
+
+    // 2. Sculpted 3D rounded wavy skirt (rotates gently to ripple seamlessly!)
+    const skirtGeo = this.buildGhostSkirtGeometry(R, skirtH, 6);
+    const skirtMesh = new THREE.Mesh(skirtGeo, bodyMat);
+    skirtMesh.position.y = domeY - skirtH / 2 + 0.005;
+    skirtMesh.castShadow = true;
+    skirtMesh.receiveShadow = true;
+    bodyGroup.add(skirtMesh);
+
+    // Subtle dark recessed interior underside plug so low angles never look hollow
+    const innerPlug = new THREE.Mesh(
+      new THREE.CircleGeometry(R * 0.96, 24),
+      new THREE.MeshBasicMaterial({ color: 0x090b1c, side: THREE.DoubleSide })
+    );
+    innerPlug.rotation.x = Math.PI / 2;
+    innerPlug.position.y = 0.20;
+    bodyGroup.add(innerPlug);
+
+    group.add(bodyGroup);
+
+    // 3. Normal & Eaten 3D Expressive Eyes (mounted on front +Z brow)
+    const normalEyesGroup = new THREE.Group();
+    const scleraMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xdce8ff,
+      emissiveIntensity: 0.35,
+      roughness: 0.14,
+    });
+    const irisMat = new THREE.MeshStandardMaterial({
+      color: 0x1034d4,
+      emissive: 0x091d80,
+      emissiveIntensity: 0.45,
+      roughness: 0.15,
+    });
+    const pupilMat = new THREE.MeshStandardMaterial({
+      color: 0x050b24,
+      roughness: 0.1,
+    });
+    const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    const scleraGeo = new THREE.SphereGeometry(0.145, 18, 16);
+    const irisGeo = new THREE.SphereGeometry(0.088, 14, 14);
+    const pupilGeo = new THREE.SphereGeometry(0.052, 12, 12);
+    const glintGeo = new THREE.SphereGeometry(0.024, 10, 10);
+
+    for (const side of [-1, 1]) {
+      const eyeSocket = new THREE.Group();
+      eyeSocket.position.set(side * 0.185, domeY + 0.11, 0.395);
+      eyeSocket.rotation.y = side * 0.25;
+      eyeSocket.rotation.x = -0.1;
+
+      const sclera = new THREE.Mesh(scleraGeo, scleraMat);
+      sclera.scale.set(0.84, 1.14, 0.64);
+      eyeSocket.add(sclera);
+
+      const iris = new THREE.Mesh(irisGeo, irisMat);
+      iris.scale.set(0.88, 1.08, 0.55);
+      iris.position.set(0, 0, 0.068);
+      eyeSocket.add(iris);
+
+      const pupil = new THREE.Mesh(pupilGeo, pupilMat);
+      pupil.scale.set(0.9, 1.05, 0.5);
+      pupil.position.set(0, 0, 0.098);
+      eyeSocket.add(pupil);
+
+      const glint = new THREE.Mesh(glintGeo, glintMat);
+      glint.position.set(-0.024, 0.042, 0.112);
+      eyeSocket.add(glint);
+
+      normalEyesGroup.add(eyeSocket);
+    }
+    group.add(normalEyesGroup);
+
+    // 4. Frightened 3D Face (glowing little rounded eyes + 3D zig-zag worried mouth!)
+    const frightFaceGroup = new THREE.Group();
+    const frightFaceMat = new THREE.MeshStandardMaterial({
+      color: 0xffd2a6,
+      emissive: 0xffb878,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+    });
+
+    const fEyeGeo = new THREE.SphereGeometry(0.072, 14, 12);
+    for (const side of [-1, 1]) {
+      const fe = new THREE.Mesh(fEyeGeo, frightFaceMat);
+      fe.scale.set(0.85, 1.18, 0.65);
+      fe.position.set(side * 0.16, domeY + 0.10, 0.45);
+      frightFaceGroup.add(fe);
+    }
+
+    // Sculpted 3D zig-zag mouth wrapping smoothly across the front curve
+    const mouthPts = [];
+    const steps = 6;
+    for (let i = 0; i <= steps; i++) {
+      const u = (i / steps) * 2 - 1; // -1 to +1
+      const angle = u * 0.56;
+      const mx = Math.sin(angle) * (R + 0.025);
+      const mz = Math.cos(angle) * (R + 0.025);
+      const my = domeY - 0.12 + (i % 2 === 1 ? 0.042 : -0.036);
+      mouthPts.push(new THREE.Vector3(mx, my, mz));
+    }
+    const mouthCurve = new THREE.CatmullRomCurve3(mouthPts, false, 'catmullrom', 0.15);
+    const mouthTube = new THREE.Mesh(
+      new THREE.TubeGeometry(mouthCurve, 28, 0.032, 8, false),
+      frightFaceMat
+    );
+    frightFaceGroup.add(mouthTube);
+    frightFaceGroup.visible = false;
+    group.add(frightFaceGroup);
+
+    this.scene.add(group);
+    return {
+      group,
+      bodyGroup,
+      skirtMesh,
+      bodyMat,
+      normalEyesGroup,
+      frightFaceGroup,
+      frightFaceMat,
+      baseColor,
+      baseEmissive,
+      yaw: -Math.PI / 2,
+    };
+  }
+
   buildEntities() {
     // === FULL 3D PAC-MAN + SHADOW + AURA + TURN INDICATOR ===
     this.buildPacman3D();
@@ -597,26 +783,16 @@ export class PacmanScene {
     this.turnArrow.position.y = 0.04;
     this.scene.add(this.turnArrow);
 
-    // === GHOST SPRITES + FLOOR GLOW POOLS ===
+    // === FULL 3D GHOSTS + FLOOR GLOW POOLS ===
     this.ghostVisuals = new Map();
     for (const g of this.engine.ghosts) {
-      const mat = new THREE.SpriteMaterial({
-        map: this.sprites.ghosts[g.id].left[0],
-        transparent: true,
-        depthWrite: false,
-        depthTest: false,
-      });
-      const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(1.52, 1.52, 1);
-      sprite.renderOrder = 11;
-      this.scene.add(sprite);
-
+      const ghost3D = this.buildGhost3D(g);
       const shadow = this.makeFloorDisc(0x000000, 1.15, 0.55, false);
       const glow = this.makeFloorDisc(g.glowColor, 2.05, 0.42, true);
       glow.position.y = 0.03;
       this.scene.add(shadow, glow);
 
-      this.ghostVisuals.set(g.id, { sprite, shadow, glow });
+      this.ghostVisuals.set(g.id, { ...ghost3D, shadow, glow });
     }
 
     // === BONUS FRUIT SPRITE ===
@@ -821,7 +997,7 @@ export class PacmanScene {
     this.time += dt;
     this.updateMazeEffects(dt);
     this.updatePacmanVisuals(dt);
-    this.updateGhostVisuals();
+    this.updateGhostVisuals(dt);
     this.updateFruitVisuals();
     this.updateTransients(dt);
     this.updateCamera(dt);
@@ -876,11 +1052,12 @@ export class PacmanScene {
   updatePacmanVisuals(dt = 0.016) {
     const p = this.engine.pacman;
     const isDying = this.engine.state === GAME_STATE.DYING;
-    const hideForGhostScore = this.engine.state === GAME_STATE.GHOST_EATEN_PAUSE;
+    const isGhostChompPause = this.engine.state === GAME_STATE.GHOST_EATEN_PAUSE;
 
-    this.pacGroup.visible = !hideForGhostScore;
-    this.pacShadow.visible = !hideForGhostScore;
-    this.pacAura.visible = !hideForGhostScore && !isDying;
+    // Keep Pac-Man ALWAYS visible (even during the brief score freeze-frame when eating a blue ghost!)
+    this.pacGroup.visible = true;
+    this.pacShadow.visible = true;
+    this.pacAura.visible = !isDying;
 
     const bob = p.moving && !isDying && p.z < 0.02 ? Math.abs(Math.sin(p.mouthPhase * 0.5)) * 0.075 : 0;
     this.pacGroup.position.set(p.x, 0.62 + bob + p.z, p.y);
@@ -929,9 +1106,9 @@ export class PacmanScene {
       const sxz = 1 - p.squash * 0.5;
       this.pacGroup.scale.set(sxz, sy, sxz);
 
-      // Smooth full-3D hinged jaw chomp animation
+      // Smooth full-3D hinged jaw chomp animation (holds celebratory wide bite during ghost-eat hitstop!)
       const isReady = this.engine.state === GAME_STATE.READY;
-      const chomp = isReady ? 0.14 : (Math.sin(p.mouthPhase * 1.15) * 0.5 + 0.5);
+      const chomp = isReady ? 0.14 : isGhostChompPause ? 0.88 : (Math.sin(p.mouthPhase * 1.15) * 0.5 + 0.5);
       const jawAngle = 0.04 + chomp * 0.58;
       this.pacUpperJaw.rotation.x = -jawAngle;
       this.pacLowerJaw.rotation.x = jawAngle;
@@ -970,7 +1147,7 @@ export class PacmanScene {
     }
   }
 
-  updateGhostVisuals() {
+  updateGhostVisuals(dt = 0.016) {
     const hideGhosts =
       this.engine.state === GAME_STATE.DYING ||
       this.engine.state === GAME_STATE.LEVEL_CLEAR;
@@ -985,45 +1162,81 @@ export class PacmanScene {
         this.engine.lastEatenGhostId === g.id;
 
       const visible = !hideGhosts && !hiddenForScore;
-      vis.sprite.visible = visible;
+      vis.group.visible = visible;
       vis.shadow.visible = visible;
       vis.glow.visible = visible;
       light.intensity = visible ? 1.65 : 0;
 
       if (!visible) continue;
 
-      const hover = 0.84 + Math.sin(g.animTime * 8.5) * 0.06;
-      vis.sprite.position.set(g.x, hover, g.y);
-      vis.sprite.renderOrder = 10 + Math.round(g.y * 2);
+      // Smooth floating hover + playful skirt ripple animation!
+      const hover = 0.07 + Math.sin(g.animTime * 8.5) * 0.055;
+      vis.group.position.set(g.x, hover, g.y);
       vis.shadow.position.set(g.x, 0.025, g.y);
       vis.glow.position.set(g.x, 0.032, g.y);
       light.position.set(g.x, 1.15, g.y);
 
-      const skirtFrame = Math.floor(g.animTime * 9) % 2;
-      const dirName = g.dir.name === 'none' ? 'left' : g.dir.name;
+      // Rotate smoothly toward movement direction (+Z forward) so 3D eyes & face always look where the ghost moves!
+      let targetYaw = vis.yaw;
+      if (g.dir === DIR.DOWN) targetYaw = 0;
+      else if (g.dir === DIR.RIGHT) targetYaw = Math.PI / 2;
+      else if (g.dir === DIR.UP) targetYaw = Math.PI;
+      else if (g.dir === DIR.LEFT) targetYaw = -Math.PI / 2;
 
-      // Determine visual appearance (also show house ghosts blue during global frightened)
+      let diff = targetYaw - vis.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      vis.yaw += diff * (1 - Math.exp(-26 * dt));
+      vis.group.rotation.set(0.06, vis.yaw, Math.sin(g.animTime * 9.0) * 0.04);
+
+      // Continuous wavy 3D skirt flutter!
+      vis.skirtMesh.rotation.y = g.animTime * 2.8;
+
+      const isEaten = g.state === GHOST_STATE.EATEN || g.state === GHOST_STATE.ENTERING;
       const isFrightVisual =
         g.state === GHOST_STATE.FRIGHTENED ||
         ((g.state === GHOST_STATE.HOUSE || g.state === GHOST_STATE.EXITING) &&
           this.engine.frightTimer > 0);
 
-      if (g.state === GHOST_STATE.EATEN || g.state === GHOST_STATE.ENTERING) {
-        vis.sprite.material.map = this.sprites.eyes[dirName];
+      if (isEaten) {
+        // Floating 3D eyes racing back to the ghost house!
+        vis.bodyGroup.visible = false;
+        vis.normalEyesGroup.visible = true;
+        vis.frightFaceGroup.visible = false;
+        vis.shadow.material.opacity = 0.22;
         vis.glow.material.color.setHex(0x6de8ff);
-        vis.glow.material.opacity = 0.25;
+        vis.glow.material.opacity = 0.3;
         light.color.setHex(0x6de8ff);
         light.intensity = 1.0;
       } else if (isFrightVisual) {
-        vis.sprite.material.map = g.frightenedFlash
-          ? this.sprites.frightenedFlash[skirtFrame]
-          : this.sprites.frightenedBlue[skirtFrame];
-        const col = g.frightenedFlash ? 0xffffff : 0x2f5bff;
-        vis.glow.material.color.setHex(col);
+        vis.bodyGroup.visible = true;
+        vis.normalEyesGroup.visible = false;
+        vis.frightFaceGroup.visible = true;
+        vis.shadow.material.opacity = 0.55;
+
+        if (g.frightenedFlash) {
+          vis.bodyMat.color.setHex(0xf2f6ff);
+          vis.bodyMat.emissive.setHex(0x8899bb);
+          vis.frightFaceMat.color.setHex(0xe81c42);
+          vis.frightFaceMat.emissive.setHex(0xa80b2a);
+          vis.glow.material.color.setHex(0xffffff);
+          light.color.setHex(0xffffff);
+        } else {
+          vis.bodyMat.color.setHex(0x2140ff);
+          vis.bodyMat.emissive.setHex(0x10209e);
+          vis.frightFaceMat.color.setHex(0xffd2a6);
+          vis.frightFaceMat.emissive.setHex(0xffb878);
+          vis.glow.material.color.setHex(0x2f5bff);
+          light.color.setHex(0x2f5bff);
+        }
         vis.glow.material.opacity = 0.45;
-        light.color.setHex(col);
       } else {
-        vis.sprite.material.map = this.sprites.ghosts[g.id][dirName][skirtFrame];
+        vis.bodyGroup.visible = true;
+        vis.normalEyesGroup.visible = true;
+        vis.frightFaceGroup.visible = false;
+        vis.shadow.material.opacity = 0.55;
+        vis.bodyMat.color.copy(vis.baseColor);
+        vis.bodyMat.emissive.copy(vis.baseEmissive);
         vis.glow.material.color.setHex(g.glowColor);
         vis.glow.material.opacity = 0.44;
         light.color.setHex(g.glowColor);

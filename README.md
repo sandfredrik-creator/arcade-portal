@@ -14,7 +14,7 @@ An isometric 3D WebGL reimagining of the classic 1980 Namco arcade **Pac-Man**, 
   - Classic scoring (10/50 pts, 200→400→800→1600 ghost combos with hitstop, bonus fruits at 70 & 170 dots from Cherry to Key, extra life at 10,000 pts, saved High Score).
 - **Isometric 3D Visuals & Effects**
   - Seamless beveled neon 3D maze walls, glowing 3D pellets, pulsing power pellets, and shimmering warp-tunnel portals.
-  - Full-3D hinged-jaw Pac-Man with sculpted inner mouth cavity, tongue, and directional 3D eyes, paired with crisp high-resolution animated ghost & fruit sprites.
+  - Full-3D hinged-jaw Pac-Man with sculpted inner mouth cavity, tongue, and directional 3D eyes, alongside full-3D sculpted ghosts with glossy domes, undulating rounded scalloped skirts, directional 3D eyes, 3D frightened zig-zag faces, and floating 3D eyes-only retreat.
   - **Pac-Mania Close-Up Isometric Follow-Cam** by default, plus one-tap camera cycling to **45° Diamond Isometric** and **Full-Board Overview**.
   - Dynamic colored ghost floor glow pools, live tactical **RADAR** mini-map, buffered turn preview arrow, power-pellet countdown bar, ghost-proximity danger vignette, particle bursts, shockwaves, and arcade stage-clear wall flashing.
 - **Playable Everywhere**
