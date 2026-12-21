@@ -354,4 +354,11 @@ export class SoundManager {
     this.unlock();
     this.playSample('menu_select', 0.35, 1.05);
   }
+
+  dispose() {
+    if (this.ctx) {
+      this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
+  }
 }

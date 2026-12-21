@@ -7,16 +7,49 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#050816" />
-  <title>ISO PAC-MAN 3D</title>
+  <title>ISO ARCADE 3D — Pac-Man &amp; Bomberman</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div id="app">
     <!-- 3D WebGL Isometric Canvas -->
-    <div id="canvas-container" aria-label="Isometric 3D Pac-Man Game Board"></div>
+    <div id="canvas-container" aria-label="Isometric 3D Arcade Canvas"></div>
 
-    <!-- Classic Centered Top Arcade HUD (Score, High Score, Level, Lives, Fruit) -->
-    <header id="hud-top">
+    <!-- === ARCADE GAME SELECTOR MENU (Start Screen) === -->
+    <section id="overlay-arcade-menu" class="arcade-menu">
+      <div class="menu-header">
+        <h1 class="menu-title">ISO <span>ARCADE</span> 3D</h1>
+        <p class="menu-sub">SELECT A CLASSIC GAME TO PLAY</p>
+      </div>
+
+      <div class="menu-choices">
+        <div id="arcade-pick-pacman" class="menu-tile selected" role="button" tabindex="0">
+          <span class="tile-num">01</span>
+          <h2 class="tile-name yellow">PAC-MAN 3D</h2>
+          <p class="tile-desc">1980 Arcade Rules · 6 Maze Worlds · Jump &amp; FPV</p>
+          <span class="tile-cta">PLAY PAC-MAN</span>
+        </div>
+
+        <div id="arcade-pick-bomberman" class="menu-tile" role="button" tabindex="0">
+          <span class="tile-num">02</span>
+          <h2 class="tile-name orange">BOMBERMAN 3D</h2>
+          <p class="tile-desc">Classic Power-Ups · Battle Arena or Solo Stages</p>
+          <div id="menu-bm-ai" class="ai-selector" aria-label="AI Players">
+            <span class="ai-label">AI RIVALS:</span>
+            <button type="button" class="ai-opt" data-ai="0">0 SOLO</button>
+            <button type="button" class="ai-opt" data-ai="1">1 AI</button>
+            <button type="button" class="ai-opt" data-ai="2">2 AI</button>
+            <button type="button" class="ai-opt active" data-ai="3">3 AI</button>
+          </div>
+          <span class="tile-cta">PLAY BOMBERMAN</span>
+        </div>
+      </div>
+
+      <p class="menu-footer">ARROWS / GAMEPAD / TAP TO SELECT &nbsp;·&nbsp; ENTER / A TO PLAY</p>
+    </section>
+
+    <!-- === SHARED CLASSIC CENTERED TOP ARCADE HUD === -->
+    <header id="hud-top" class="hidden">
       <div class="arcade-hud-center">
         <div class="arcade-row-scores">
           <div class="arcade-col">
@@ -28,25 +61,30 @@
             <span id="hud-highscore" class="arcade-value gold">000000</span>
           </div>
           <div class="arcade-col">
-            <span class="arcade-label">LEVEL</span>
+            <span id="hud-level-label" class="arcade-label">LEVEL</span>
             <span id="hud-level" class="arcade-value">1</span>
           </div>
         </div>
 
         <div class="arcade-row-meta">
-          <div id="hud-lives" class="lives-strip" aria-label="Lives remaining"></div>
-          <div id="hud-fruits" class="fruits-strip" aria-label="Stage bonus fruits"></div>
+          <div id="hud-lives" class="lives-strip" aria-label="Lives or wins"></div>
+          <div id="hud-fruits" class="fruits-strip" aria-label="Stage info"></div>
         </div>
 
+        <!-- Pac-Man Power Pellet Timer -->
         <div id="fright-bar-wrap" class="fright-bar-wrap hidden" aria-label="Power pellet timer">
           <div class="fright-track">
             <div id="fright-bar-fill" class="fright-fill"></div>
           </div>
         </div>
+
+        <!-- Bomberman Active Upgrades & Curse Bar -->
+        <div id="bm-stats-bar" class="bm-stats-bar hidden" aria-label="Bomberman upgrades"></div>
       </div>
 
-      <!-- Quiet Minimal Flat Utility Controls (top-right, no glass pills) -->
+      <!-- Quiet Minimal Flat Utility Controls (Bottom-Left) -->
       <nav class="hud-controls" aria-label="Game controls">
+        <button id="btn-arcade-menu" class="util-btn menu-link" type="button" title="Back to Arcade Menu">ARCADE</button>
         <span id="gamepad-badge" class="util-tag hidden">PAD</span>
         <button id="btn-theme" class="util-btn" type="button" title="Cycle maze theme (T)">THEME: AUTO</button>
         <button id="btn-camera" class="util-btn" type="button" title="Cycle camera mode (C)">CAM: FOLLOW</button>
@@ -56,11 +94,11 @@
       </nav>
     </header>
 
-    <!-- Classic Centered Arcade Banner (READY! / STAGE CLEAR!) -->
+    <!-- Classic Centered Arcade Banner (READY! / ROUND 1 / STAGE CLEAR!) -->
     <div id="center-banner" class="center-banner hidden" role="status" aria-live="polite">READY!</div>
 
-    <!-- Clean Minimal Mini-Map (Bottom-Right) -->
-    <aside id="minimap-panel" aria-label="Maze Mini-Map">
+    <!-- Clean Minimal Mini-Map (Pac-Man Bottom-Right) -->
+    <aside id="minimap-panel" class="hidden" aria-label="Maze Mini-Map">
       <canvas id="minimap-canvas"></canvas>
     </aside>
 
@@ -75,18 +113,26 @@
       <div id="joystick-knob" class="joystick-knob"></div>
     </div>
 
-    <!-- Floating Touch Jump Button -->
-    <button id="btn-jump-touch" class="jump-touch-btn hidden" type="button" aria-label="Jump">JUMP</button>
+    <!-- Floating Touch Action Buttons (JUMP in Pac-Man / BOMB & DET in Bomberman) -->
+    <button id="btn-jump-touch" class="jump-touch-btn hidden" type="button" aria-label="Action">JUMP</button>
+    <button id="btn-detonate-touch" class="det-touch-btn hidden" type="button" aria-label="Detonate">DET</button>
 
-    <!-- Classic Silent Arcade Attract / Demo Overlay (clean typography only) -->
-    <section id="overlay-title" class="attract-overlay">
+    <!-- Classic Silent Arcade Attract / Demo Overlay (Shared by Pac-Man & Bomberman) -->
+    <section id="overlay-title" class="attract-overlay hidden">
       <div class="attract-top">
-        <h1 class="attract-title">PAC-MAN <span>3D</span></h1>
+        <h1 id="attract-title" class="attract-title">PAC-MAN <span>3D</span></h1>
       </div>
 
       <div class="attract-bottom">
+        <div id="bm-attract-ai" class="ai-selector hidden" aria-label="Select AI Opponents">
+          <span class="ai-label">AI RIVALS:</span>
+          <button type="button" class="ai-opt" data-ai="0">0 SOLO</button>
+          <button type="button" class="ai-opt" data-ai="1">1 AI</button>
+          <button type="button" class="ai-opt" data-ai="2">2 AI</button>
+          <button type="button" class="ai-opt active" data-ai="3">3 AI</button>
+        </div>
         <button id="btn-play" class="attract-prompt" type="button">PRESS ANY KEY OR TAP TO START</button>
-        <p class="attract-hints">ARROWS / SWIPE MOVE &nbsp;·&nbsp; SPACE / TAP JUMP &nbsp;·&nbsp; T THEME &nbsp;·&nbsp; C CAM</p>
+        <p id="attract-hints" class="attract-hints">ARROWS / SWIPE MOVE &nbsp;·&nbsp; SPACE / TAP JUMP &nbsp;·&nbsp; T THEME &nbsp;·&nbsp; C CAM</p>
       </div>
     </section>
 
@@ -101,10 +147,10 @@
       </div>
     </section>
 
-    <!-- Classic Minimal Game Over Overlay -->
+    <!-- Classic Minimal Game Over / Champion Overlay -->
     <section id="overlay-gameover" class="overlay hidden">
       <div class="arcade-screen">
-        <h2 class="arcade-heading danger">GAME OVER</h2>
+        <h2 id="gameover-heading" class="arcade-heading danger">GAME OVER</h2>
         <div class="arcade-final-scores">
           <div>
             <span class="arcade-label">SCORE</span>

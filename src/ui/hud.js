@@ -1,11 +1,14 @@
 import { GAME_STATE, getFruitForLevel } from '../game/constants.js';
 
 export class HudController {
-  constructor(engine, scene, sound, input) {
+  constructor(engine, scene, sound, input, onReturnMenu) {
     this.engine = engine;
     this.scene = scene;
     this.sound = sound;
     this.input = input;
+    this.onReturnMenu = onReturnMenu;
+    this.abortController = new AbortController();
+    this.signal = this.abortController.signal;
 
     this.scoreEl = document.getElementById('hud-score');
     this.highScoreEl = document.getElementById('hud-highscore');
@@ -16,6 +19,7 @@ export class HudController {
     this.frightFillEl = document.getElementById('fright-bar-fill');
     this.bannerEl = document.getElementById('center-banner');
 
+    this.btnMenu = document.getElementById('btn-arcade-menu');
     this.btnCam = document.getElementById('btn-camera');
     this.btnTheme = document.getElementById('btn-theme');
     this.btnMute = document.getElementById('btn-mute');
@@ -37,59 +41,77 @@ export class HudController {
   }
 
   bindButtons() {
+    const opts = { signal: this.signal };
     const startBtn = document.getElementById('btn-play');
     const restartBtn = document.getElementById('btn-restart');
     const resumeBtn = document.getElementById('btn-resume');
     const pauseRestartBtn = document.getElementById('btn-pause-restart');
 
+    this.btnMenu?.addEventListener('click', () => {
+      this.btnMenu.blur();
+      this.sound.playUiClick();
+      this.onReturnMenu?.();
+    }, opts);
+
     startBtn?.addEventListener('click', () => {
       this.sound.playUiClick();
       this.engine.startNewGame();
-    });
+    }, opts);
     restartBtn?.addEventListener('click', () => {
       this.sound.playUiClick();
       this.engine.startNewGame();
-    });
+    }, opts);
     resumeBtn?.addEventListener('click', () => {
       this.sound.playUiClick();
       this.engine.togglePause();
-    });
+    }, opts);
     pauseRestartBtn?.addEventListener('click', () => {
       this.sound.playUiClick();
       this.engine.startNewGame();
-    });
+    }, opts);
 
     this.btnCam?.addEventListener('click', () => {
       this.btnCam.blur();
       this.sound.playUiClick();
       this.cycleCamera();
-    });
+    }, opts);
 
     this.btnTheme?.addEventListener('click', () => {
       this.btnTheme.blur();
       this.sound.playUiClick();
       this.cycleTheme();
-    });
+    }, opts);
 
     this.btnMute?.addEventListener('click', () => {
       this.btnMute.blur();
       this.sound.unlock();
       const muted = this.sound.toggleMute();
       this.updateMuteButton(muted);
-    });
+    }, opts);
 
     this.btnStick?.addEventListener('click', () => {
       this.btnStick.blur();
       this.sound.playUiClick();
       const visible = this.input.toggleVirtualJoystick();
       this.btnStick.classList.toggle('active', visible);
-    });
+    }, opts);
 
     this.btnPause?.addEventListener('click', () => {
       this.btnPause.blur();
       this.sound.unlock();
       this.engine.togglePause();
-    });
+    }, opts);
+  }
+
+  dispose() {
+    this.abortController.abort();
+    this.titleOverlay?.classList.add('hidden');
+    this.pauseOverlay?.classList.add('hidden');
+    this.gameoverOverlay?.classList.add('hidden');
+    this.bannerEl?.classList.add('hidden');
+    this.frightWrapEl?.classList.add('hidden');
+    this.btnStick?.classList.remove('active');
+    this.btnMute?.classList.remove('muted');
   }
 
   cycleCamera() {

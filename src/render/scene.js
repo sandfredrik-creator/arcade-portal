@@ -1736,4 +1736,11 @@ export class PacmanScene {
     );
     this.camera.lookAt(this.camCurrentTarget);
   }
+
+  dispose() {
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
 }

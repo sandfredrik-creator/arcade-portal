@@ -19,7 +19,9 @@ function rightOf(d) {
 export class InputManager {
   constructor(engine, callbacks) {
     this.engine = engine;
-    this.callbacks = callbacks; // { onStart, onPause, onCamera, onMute, onUnlockAudio, onGamepadStatus }
+    this.callbacks = callbacks;
+    this.abortController = new AbortController();
+    this.signal = this.abortController.signal;
 
     this.gamepadConnected = false;
     this.gamepadName = '';
@@ -60,6 +62,13 @@ export class InputManager {
     if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
       this.jumpBtnEl?.classList.remove('hidden');
     }
+  }
+
+  dispose() {
+    this.abortController.abort();
+    this.dirKeyStack = [];
+    this.joyBaseEl?.classList.add('hidden');
+    this.jumpBtnEl?.classList.add('hidden');
   }
 
   emitDirection(dir, isRepeatHold = false) {
@@ -163,7 +172,7 @@ export class InputManager {
           this.callbacks.onPause?.();
         }
       }
-    }, { passive: false });
+    }, { passive: false, signal: this.signal });
 
     window.addEventListener('keyup', (e) => {
       const dir = this.keyToDir(e.key.toLowerCase());
@@ -174,11 +183,11 @@ export class InputManager {
           this.emitDirection(this.dirKeyStack[this.dirKeyStack.length - 1]);
         }
       }
-    });
+    }, { signal: this.signal });
 
     window.addEventListener('blur', () => {
       this.dirKeyStack = [];
-    });
+    }, { signal: this.signal });
   }
 
   bindAttractStart() {
@@ -187,7 +196,7 @@ export class InputManager {
       attractEl.addEventListener('pointerdown', (e) => {
         if (e.target.closest('button')) return;
         this.startFromDemo();
-      });
+      }, { signal: this.signal });
     }
   }
 
@@ -211,7 +220,7 @@ export class InputManager {
       this.touchSwiped = false;
       this.touchAnchorX = t.clientX;
       this.touchAnchorY = t.clientY;
-    }, { passive: true });
+    }, { passive: true, signal: this.signal });
 
     surface.addEventListener('touchmove', (e) => {
       if (!this.touchActive) return;
@@ -233,7 +242,7 @@ export class InputManager {
           this.touchAnchorY = t.clientY;
         }
       }
-    }, { passive: false });
+    }, { passive: false, signal: this.signal });
 
     const endTouch = (e) => {
       for (const t of e.changedTouches) {
@@ -249,8 +258,8 @@ export class InputManager {
         }
       }
     };
-    surface.addEventListener('touchend', endTouch, { passive: true });
-    surface.addEventListener('touchcancel', endTouch, { passive: true });
+    surface.addEventListener('touchend', endTouch, { passive: true, signal: this.signal });
+    surface.addEventListener('touchcancel', endTouch, { passive: true, signal: this.signal });
 
     // Desktop mouse click/drag steering + demo start
     let mouseDown = false;
@@ -263,7 +272,7 @@ export class InputManager {
       mouseDown = true;
       mx = e.clientX;
       my = e.clientY;
-    });
+    }, { signal: this.signal });
     window.addEventListener('pointermove', (e) => {
       if (!mouseDown || e.pointerType === 'touch') return;
       const dx = e.clientX - mx;
@@ -274,8 +283,8 @@ export class InputManager {
         mx = e.clientX;
         my = e.clientY;
       }
-    });
-    window.addEventListener('pointerup', () => { mouseDown = false; });
+    }, { signal: this.signal });
+    window.addEventListener('pointerup', () => { mouseDown = false; }, { signal: this.signal });
   }
 
   toggleVirtualJoystick(forceState = null) {
@@ -298,7 +307,7 @@ export class InputManager {
       this.callbacks.onUnlockAudio?.();
       if (this.startFromDemo()) return;
       this.emitJump();
-    }, { passive: false });
+    }, { passive: false, signal: this.signal });
   }
 
   bindVirtualJoystick() {
@@ -350,19 +359,19 @@ export class InputManager {
       this.joyTouchId = e.pointerId;
       this.joyBaseEl.setPointerCapture(e.pointerId);
       handleStick(e.clientX, e.clientY);
-    }, { passive: false });
+    }, { passive: false, signal: this.signal });
 
     this.joyBaseEl.addEventListener('pointermove', (e) => {
       if (!this.joyActive || e.pointerId !== this.joyTouchId) return;
       e.preventDefault();
       e.stopPropagation();
       handleStick(e.clientX, e.clientY);
-    }, { passive: false });
+    }, { passive: false, signal: this.signal });
 
     this.joyBaseEl.addEventListener('pointerup', (e) => {
       if (e.pointerId === this.joyTouchId) resetKnob();
-    });
-    this.joyBaseEl.addEventListener('pointercancel', resetKnob);
+    }, { signal: this.signal });
+    this.joyBaseEl.addEventListener('pointercancel', resetKnob, { signal: this.signal });
   }
 
   bindGamepadEvents() {
@@ -370,14 +379,14 @@ export class InputManager {
       this.gamepadConnected = true;
       this.gamepadName = e.gamepad.id || 'GAMEPAD';
       this.callbacks.onGamepadStatus?.(true, this.gamepadName);
-    });
+    }, { signal: this.signal });
 
     window.addEventListener('gamepaddisconnected', () => {
       const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
       this.gamepadConnected = pads.length > 0;
       this.gamepadName = pads[0]?.id || '';
       this.callbacks.onGamepadStatus?.(this.gamepadConnected, this.gamepadName);
-    });
+    }, { signal: this.signal });
   }
 
   bindHaptics() {

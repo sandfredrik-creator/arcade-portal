@@ -1,6 +1,7 @@
 :root {
   --bg: #050816;
   --pac-yellow: #ffe229;
+  --bm-orange: #ff7a29;
   --danger-red: #ff3b3b;
   --text-main: #ffffff;
   --text-dim: #b8c2d9;
@@ -44,6 +45,157 @@ body,
   height: 100%;
 }
 
+/* === CLASSIC ARCADE GAME SELECTOR MENU (Clean Retro Typography, Zero Glassmorphism) === */
+.arcade-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(24px + var(--safe-top)) 16px calc(22px + var(--safe-bottom));
+  pointer-events: none;
+}
+
+.menu-header {
+  text-align: center;
+  text-shadow: 0 3px 0 #000000, 0 0 18px rgba(0, 0, 0, 0.9);
+}
+
+.menu-title {
+  font-size: clamp(32px, 6vw, 54px);
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #ffffff;
+}
+
+.menu-title span {
+  color: var(--pac-yellow);
+}
+
+.menu-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--text-dim);
+}
+
+.menu-choices {
+  width: min(760px, 100%);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+  margin-top: auto;
+  margin-bottom: 18px;
+  pointer-events: auto;
+}
+
+.menu-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 18px 16px;
+  background: rgba(5, 8, 22, 0.82);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  cursor: pointer;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+
+.menu-tile:hover,
+.menu-tile.selected {
+  border-color: var(--pac-yellow);
+  transform: translateY(-2px);
+}
+
+.tile-num {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: var(--text-dim);
+}
+
+.tile-name {
+  font-size: clamp(20px, 3vw, 26px);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-shadow: 0 2px 0 #000000;
+}
+
+.tile-name.yellow {
+  color: var(--pac-yellow);
+}
+
+.tile-name.orange {
+  color: var(--bm-orange);
+}
+
+.tile-desc {
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+
+.tile-cta {
+  margin-top: 4px;
+  padding: 7px 16px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #000000;
+  background: var(--pac-yellow);
+}
+
+#arcade-pick-bomberman .tile-cta {
+  background: var(--bm-orange);
+}
+
+.ai-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0;
+}
+
+.ai-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+.ai-opt {
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.ai-opt.active {
+  background: var(--bm-orange);
+  border-color: var(--bm-orange);
+  color: #000000;
+}
+
+.menu-footer {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: 0 2px 0 #000000;
+  text-align: center;
+}
+
 /* === CLASSIC CENTERED ARCADE HUD (NO GLASSMORPHISM / NO CARDS) === */
 #hud-top {
   position: fixed;
@@ -61,7 +213,7 @@ body,
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   text-shadow: 0 2px 0 #000000, 0 0 6px rgba(0, 0, 0, 0.85);
 }
 
@@ -107,7 +259,7 @@ body,
   align-items: center;
   justify-content: center;
   gap: 18px;
-  min-height: 24px;
+  min-height: 22px;
 }
 
 .lives-strip,
@@ -131,6 +283,23 @@ body,
 .fruit-icon.current {
   opacity: 1;
   transform: scale(1.14);
+}
+
+.bm-meta-text {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+
+.bm-stats-bar {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #d6e4ff;
+}
+
+.curse-tag {
+  color: #e184ff;
 }
 
 /* Clean Minimal Power Pellet Timer Bar */
@@ -157,7 +326,7 @@ body,
   background: #ffffff;
 }
 
-/* Quiet Minimal Flat Utility Controls (Bottom-Left, never collides with top centered HUD!) */
+/* Quiet Minimal Flat Utility Controls (Bottom-Left) */
 .hud-controls {
   position: fixed;
   bottom: calc(12px + var(--safe-bottom));
@@ -179,10 +348,14 @@ body,
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.58);
+  color: rgba(255, 255, 255, 0.6);
   text-shadow: 0 1px 2px #000000;
   cursor: pointer;
   transition: color 0.12s ease;
+}
+
+.util-btn.menu-link {
+  color: var(--pac-yellow);
 }
 
 .util-btn:hover {
@@ -202,7 +375,7 @@ body,
   cursor: default;
 }
 
-/* Classic Centered READY! / STAGE CLEAR! Arcade Text (No Box) */
+/* Classic Centered READY! / ROUND / STAGE CLEAR! Text */
 .center-banner {
   position: fixed;
   top: 50%;
@@ -232,7 +405,7 @@ body,
   text-shadow: 0 2px 0 #000000;
 }
 
-/* Clean Minimal Mini-Map (No Glassmorphism / No Header Label) */
+/* Clean Minimal Mini-Map */
 #minimap-panel {
   position: fixed;
   right: calc(14px + var(--safe-right));
@@ -250,7 +423,7 @@ body,
   height: 146px;
 }
 
-/* Toggleable Floating Virtual Joystick (Clean Flat Arcade Style) */
+/* Toggleable Floating Virtual Joystick */
 .virtual-joystick {
   position: fixed;
   left: calc(20px + var(--safe-left));
@@ -294,10 +467,11 @@ body,
   pointer-events: none;
 }
 
-/* Floating Touch Jump Button */
-.jump-touch-btn {
+/* Floating Touch Action Buttons */
+.jump-touch-btn,
+.det-touch-btn {
   position: fixed;
-  right: calc(166px + var(--safe-right));
+  right: calc(22px + var(--safe-right));
   bottom: calc(26px + var(--safe-bottom));
   z-index: 15;
   width: 72px;
@@ -314,11 +488,22 @@ body,
   touch-action: none;
 }
 
-.jump-touch-btn:active {
+.det-touch-btn {
+  right: calc(106px + var(--safe-right));
+  background: #ff4268;
+  color: #ffffff;
+}
+
+body[data-game="pacman"] .jump-touch-btn {
+  right: calc(164px + var(--safe-right));
+}
+
+.jump-touch-btn:active,
+.det-touch-btn:active {
   transform: scale(0.92);
 }
 
-/* === CLASSIC SILENT ARCADE ATTRACT OVERLAY (PURE TYPOGRAPHY) === */
+/* === CLASSIC SILENT ARCADE ATTRACT OVERLAY === */
 .attract-overlay {
   position: fixed;
   inset: 0;
@@ -327,7 +512,7 @@ body,
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  padding: calc(108px + var(--safe-top)) 16px calc(46px + var(--safe-bottom));
+  padding: calc(108px + var(--safe-top)) 16px calc(48px + var(--safe-bottom));
   pointer-events: none;
 }
 
@@ -373,7 +558,7 @@ body,
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(255, 255, 255, 0.82);
   text-shadow: 0 2px 0 #000000;
   text-align: center;
 }
@@ -461,18 +646,15 @@ body,
 
 /* Mobile & Tablet Responsive Adjustments */
 @media (max-width: 780px) {
+  .menu-choices {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
   .arcade-row-scores {
     gap: 18px;
   }
   .arcade-value {
     font-size: 18px;
-  }
-  .hud-controls {
-    top: auto;
-    bottom: calc(10px + var(--safe-bottom));
-    left: calc(12px + var(--safe-left));
-    right: auto;
-    gap: 8px;
   }
   #minimap-canvas {
     width: 104px;
@@ -483,9 +665,8 @@ body,
     width: 116px;
     height: 116px;
   }
-  .jump-touch-btn {
-    right: calc(126px + var(--safe-right));
-    bottom: calc(20px + var(--safe-bottom));
+  .jump-touch-btn,
+  .det-touch-btn {
     width: 64px;
     height: 64px;
     font-size: 12px;
