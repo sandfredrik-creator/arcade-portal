@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#050a18" />
+  <title>ISOMETRIC ARKANOID</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="arcade-shell">
+    <!-- Compact Top Arcade HUD (visible on mobile/portrait tablets) -->
+    <header id="mobile-hud" aria-label="Score and Controls">
+      <div class="m-stat">
+        <span class="lbl red">1UP</span>
+        <span id="m-score" class="val">000000</span>
+      </div>
+      <div class="m-stat">
+        <span class="lbl gold">HIGH</span>
+        <span id="m-high" class="val">050000</span>
+      </div>
+      <div class="m-stat">
+        <span class="lbl cyan">RND</span>
+        <span id="m-round" class="val">01</span>
+      </div>
+      <div class="m-lives" id="m-lives" aria-label="Lives"></div>
+      <div class="m-btns">
+        <button id="m-btn-arcade" class="icon-btn" title="Back to Arcade Menu" aria-label="Arcade Menu" onclick="window.parent?.postMessage({type:'RETURN_TO_ARCADE'},'*')" style="color:#ffe229;border-color:#ffe229">MENU</button>
+        <button id="m-btn-cam" class="icon-btn" title="Switch Camera View" aria-label="Switch Camera View">3D</button>
+        <button id="m-btn-mute" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">SFX</button>
+        <button id="m-btn-pause" class="icon-btn" title="Pause" aria-label="Pause">II</button>
+      </div>
+    </header>
+
+    <main id="arcade-stage">
+      <!-- Left Arcade Cabinet Panel (Desktop / Landscape iPad) -->
+      <aside class="side-panel left-panel" aria-label="Arcade Scoreboard">
+        <div class="cabinet-plate">
+          <div class="brand-mini">TAITO-STYLE • 1986</div>
+          <h1 class="brand-title">ISOMETRIC<br /><span>ARKANOID</span></h1>
+        </div>
+
+        <div class="hud-card">
+          <div class="lbl red">1UP SCORE</div>
+          <div id="d-score" class="score-readout">000000</div>
+          <div class="lbl gold mt">HIGH SCORE</div>
+          <div id="d-high" class="score-readout gold-txt">050000</div>
+        </div>
+
+        <div class="hud-card">
+          <div class="row-between">
+            <div>
+              <div class="lbl cyan">ROUND</div>
+              <div id="d-round" class="round-num">01</div>
+            </div>
+            <div class="right-align">
+              <div class="lbl cyan">VAUS</div>
+              <div id="d-lives" class="lives-row"></div>
+            </div>
+          </div>
+          <div id="d-round-name" class="round-sub">THE MOTHERSHIP</div>
+        </div>
+
+        <div class="hud-card">
+          <div class="lbl cyan">VAUS STATUS</div>
+          <div id="d-mode-badge" class="mode-badge mode-N">STANDARD</div>
+        </div>
+
+        <div class="hud-card controls-card">
+          <div class="btn-grid">
+            <button id="d-btn-cam" class="arc-btn">VIEW: TILT</button>
+            <button id="d-btn-mute" class="arc-btn">SFX: ON</button>
+            <button id="d-btn-crt" class="arc-btn">CRT: OFF</button>
+            <button id="d-btn-pause" class="arc-btn">PAUSE</button>
+          </div>
+          <button id="d-btn-arcade" class="arc-btn" style="width:100%;margin-top:8px;color:#ffe229;border-color:rgba(255,226,41,0.55)" onclick="window.parent?.postMessage({type:'RETURN_TO_ARCADE'},'*')">← ARCADE MENU</button>
+        </div>
+      </aside>
+
+      <!-- Main Isometric Canvas Viewport -->
+      <section id="canvas-wrap">
+        <canvas id="game-canvas" aria-label="Isometric Arkanoid Playfield"></canvas>
+
+        <!-- Title Overlay -->
+        <div id="overlay-title" class="overlay active">
+          <div class="overlay-card">
+            <div class="arcade-kicker">AUTHENTIC 1986 ARCADE TRIBUTE</div>
+            <div class="arcade-logo">
+              <span class="logo-iso">ISOMETRIC</span>
+              <span class="logo-ark">ARKANOID</span>
+            </div>
+            <p class="arcade-sub">
+              Pilot the <strong>Vaus</strong> spacecraft in tilted 3D arcade perspective.
+              Catch all 7 original capsules, shatter silver fortresses, and escape through the Break Warp!
+            </p>
+            <div class="round-picker">
+              <span class="lbl cyan">START ROUND</span>
+              <div class="picker-row">
+                <button id="btn-round-prev" class="mini-btn" aria-label="Previous round">◀</button>
+                <span id="title-round-val">01 • THE MOTHERSHIP</span>
+                <button id="btn-round-next" class="mini-btn" aria-label="Next round">▶</button>
+              </div>
+            </div>
+            <button id="btn-start" class="primary-arc-btn">INSERT COIN / PLAY</button>
+            <div class="hint-line">
+              PC: Mouse or ← → + Space &nbsp;•&nbsp; iPad / Phone: Drag Glide Pad &amp; Tap
+            </div>
+          </div>
+        </div>
+
+        <!-- Pause Overlay -->
+        <div id="overlay-pause" class="overlay">
+          <div class="overlay-card compact">
+            <div class="arcade-kicker">GAME PAUSED</div>
+            <div class="pause-title">STANDBY</div>
+            <button id="btn-resume" class="primary-arc-btn">RESUME</button>
+            <button id="btn-restart-pause" class="secondary-arc-btn">RESTART ROUND 1</button>
+          </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="overlay-gameover" class="overlay">
+          <div class="overlay-card compact">
+            <div class="arcade-kicker red-txt">SIGNAL LOST</div>
+            <div class="gameover-title">GAME OVER</div>
+            <div class="final-stats">
+              <div><span class="lbl">SCORE</span><strong id="go-score">000000</strong></div>
+              <div><span class="lbl gold">HIGH</span><strong id="go-high" class="gold-txt">050000</strong></div>
+              <div><span class="lbl cyan">ROUND</span><strong id="go-round">01</strong></div>
+            </div>
+            <button id="btn-play-again" class="primary-arc-btn">PLAY AGAIN</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Arcade Cabinet Panel: Original 7 Capsule Legend -->
+      <aside class="side-panel right-panel" aria-label="Power-up Capsules">
+        <div class="hud-card legend-card">
+          <div class="lbl cyan">ORIGINAL CAPSULES</div>
+          <ul class="capsule-list">
+            <li><span class="pill cap-S">S</span><div><strong>SLOW</strong><small>Reduces ball speed</small></div></li>
+            <li><span class="pill cap-C">C</span><div><strong>CATCH</strong><small>Magnetic catch &amp; aim</small></div></li>
+            <li><span class="pill cap-E">E</span><div><strong>EXPAND</strong><small>Widens Vaus 1.5×</small></div></li>
+            <li><span class="pill cap-L">L</span><div><strong>LASER</strong><small>Twin plasma cannons</small></div></li>
+            <li><span class="pill cap-D">D</span><div><strong>DISRUPT</strong><small>Splits into 3 balls</small></div></li>
+            <li><span class="pill cap-B">B</span><div><strong>BREAK</strong><small>Opens right warp gate</small></div></li>
+            <li><span class="pill cap-P">P</span><div><strong>PLAYER</strong><small>Extra Vaus (1-UP)</small></div></li>
+          </ul>
+        </div>
+
+        <div class="hud-card keys-card">
+          <div class="lbl cyan">CONTROLS</div>
+          <div class="key-row"><kbd>MOUSE</kbd><span>Track Vaus 1:1</span></div>
+          <div class="key-row"><kbd>←</kbd><kbd>→</kbd><span>Slide Left / Right</span></div>
+          <div class="key-row"><kbd>SPACE</kbd><span>Launch / Fire Laser</span></div>
+          <div class="key-row"><kbd>V</kbd><span>Toggle Tilt / Iso Cam</span></div>
+          <div class="key-row"><kbd>P</kbd><kbd>M</kbd><span>Pause / Mute SFX</span></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Ergonomic Touch Control Dock (Phone & iPad) -->
+    <footer id="touch-dock" aria-label="Touch Controls">
+      <div id="glide-pad" role="slider" aria-label="Slide to steer Vaus">
+        <div class="glide-track"></div>
+        <div class="glide-label">◄ &nbsp; SLIDE TO STEER VAUS &nbsp; ►</div>
+      </div>
+      <button id="btn-touch-action" class="touch-action-btn" aria-label="Launch or Fire">
+        <span id="touch-action-label">LAUNCH</span>
+      </button>
+    </footer>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

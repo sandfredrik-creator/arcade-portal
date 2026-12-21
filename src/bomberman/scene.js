@@ -8,7 +8,7 @@ import {
   POWERUP,
   POWERUP_META,
 } from './constants.js';
-import { MAZE_THEMES, createThemedFloorCanvas, getThemeForLevel } from '../render/themes.js';
+import { MAZE_THEMES, createBomberFloorCanvas, getThemeForLevel } from '../render/themes.js';
 import { createPopupTexture } from '../render/sprites.js';
 
 export const BM_CAMERA_MODES = [
@@ -278,7 +278,7 @@ export class BombermanScene {
 
   getFloorTexture(style) {
     if (this.floorTextures.has(style)) return this.floorTextures.get(style);
-    const c = createThemedFloorCanvas(style);
+    const c = createBomberFloorCanvas(style);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -395,24 +395,57 @@ export class BombermanScene {
     this.fxGroup = new THREE.Group();
     this.scene.add(this.softGroup, this.powerupGroup, this.bombGroup, this.actorGroup, this.flameGroup, this.fxGroup);
 
-    // Glowing Solo Exit Door portal (hidden until revealed)
+    // Glowing Solo Exit Door portal (golden-emerald frame + vertical light beacon when open!)
     this.exitMesh = new THREE.Group();
     const doorBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.46, 0.08, 24),
-      new THREE.MeshStandardMaterial({ color: 0x203252, metalness: 0.6, roughness: 0.3 })
+      new THREE.CylinderGeometry(0.46, 0.50, 0.10, 24),
+      new THREE.MeshStandardMaterial({ color: 0xffd238, emissive: 0x6b4a00, metalness: 0.6, roughness: 0.25 })
     );
-    doorBase.position.y = 0.04;
+    doorBase.position.y = 0.05;
     this.exitCoreMat = new THREE.MeshStandardMaterial({
       color: 0x38d8ff,
       emissive: 0x16a8ff,
       emissiveIntensity: 1.4,
       roughness: 0.2,
     });
-    const doorCore = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 24), this.exitCoreMat);
-    doorCore.position.y = 0.06;
-    this.exitMesh.add(doorBase, doorCore);
+    const doorCore = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 24), this.exitCoreMat);
+    doorCore.position.y = 0.07;
+    this.exitBeacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.36, 2.2, 20, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x5eff9a,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    this.exitBeacon.position.y = 1.15;
+    this.exitBeacon.visible = false;
+    this.exitMesh.add(doorBase, doorCore, this.exitBeacon);
     this.exitMesh.visible = false;
     this.scene.add(this.exitMesh);
+
+    // Subtle tile alignment reticle under Player 1 so bomb placement is always 100% exact!
+    const retGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.92, 0.92));
+    this.p1Reticle = new THREE.LineSegments(
+      retGeo,
+      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 })
+    );
+    this.p1Reticle.rotation.x = -Math.PI / 2;
+    this.p1Reticle.position.y = 0.025;
+    this.scene.add(this.p1Reticle);
+
+    // Sudden Death next-tile red warning reticle
+    this.sdWarningMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.92, 0.92),
+      new THREE.MeshBasicMaterial({ color: 0xff2a44, transparent: true, opacity: 0.5, depthWrite: false })
+    );
+    this.sdWarningMesh.rotation.x = -Math.PI / 2;
+    this.sdWarningMesh.position.y = 0.03;
+    this.sdWarningMesh.visible = false;
+    this.scene.add(this.sdWarningMesh);
   }
 
   getActiveTheme() {
@@ -448,14 +481,24 @@ export class BombermanScene {
 
   applyTheme(theme) {
     this.currentTheme = theme;
-    this.scene.background.setHex(theme.bgHex);
-    this.scene.fog.color.setHex(theme.bgHex);
-    this.scene.fog.density = theme.fogDensity * 0.85;
+    // Rich twilight outer backdrops (brighter than pure black so the arena & bombs pop clearly!)
+    const bmBackdrops = {
+      neon: 0x131d36,
+      lego: 0x1b2b4a,
+      snow: 0x183252,
+      jungle: 0x122b1e,
+      scifi: 0x141d2e,
+      volcano: 0x2b130e,
+    };
+    const bgHex = bmBackdrops[theme.id] || 0x141e38;
+    this.scene.background.setHex(bgHex);
+    this.scene.fog.color.setHex(bgHex);
+    this.scene.fog.density = theme.fogDensity * 0.65;
 
     this.ambientLight.color.setHex(theme.ambientHex);
-    this.ambientLight.intensity = theme.ambientIntensity;
+    this.ambientLight.intensity = theme.ambientIntensity * 1.15;
     this.dirLight.color.setHex(theme.dirHex);
-    this.dirLight.intensity = theme.dirIntensity;
+    this.dirLight.intensity = theme.dirIntensity * 1.05;
 
     this.baseMat.color.setHex(theme.pedestalHex);
     this.floorMat.map = this.getFloorTexture(theme.floorStyle);
@@ -721,14 +764,15 @@ export class BombermanScene {
       group.add(body);
     }
 
-    // Expressive eyes facing forward (+Z)
+    // Expressive eyes tucked cleanly onto the monster's body (zero wall clipping!)
     const scleraMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0a0d1c });
     for (const side of [-1, 1]) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), scleraMat);
-      s.position.set(side * 0.14, 0.56, 0.34);
-      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), pupilMat);
-      pu.position.set(side * 0.14, 0.56, 0.42);
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), scleraMat);
+      s.scale.set(0.9, 1.05, 0.72);
+      s.position.set(side * 0.13, 0.55, 0.29);
+      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), pupilMat);
+      pu.position.set(side * 0.13, 0.55, 0.355);
       group.add(s, pu);
     }
 
@@ -746,34 +790,75 @@ export class BombermanScene {
   buildBomb3D(b) {
     const group = new THREE.Group();
     const bombMat = new THREE.MeshStandardMaterial({
-      color: 0x161c2e,
-      emissive: b.isRemote ? 0x45081a : 0x080c18,
+      color: 0x1c253b,
+      emissive: b.isRemote ? 0x520b20 : 0x0d1528,
       roughness: 0.18,
-      metalness: 0.65,
+      metalness: 0.58,
     });
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.38, 22, 16), bombMat);
-    sphere.position.y = 0.40;
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.40, 22, 16), bombMat);
+    sphere.position.y = 0.42;
     sphere.castShadow = true;
     group.add(sphere);
 
+    // Subtle metallic equatorial rim band for strong silhouette readability
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.39, 0.025, 8, 24),
+      new THREE.MeshStandardMaterial({ color: b.isRemote ? 0xff4c7a : 0x6280b5, emissive: b.isRemote ? 0x660c24 : 0x1c2b4a, roughness: 0.3 })
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.42;
+    group.add(rim);
+
     // Metallic fuse collar
     const cap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.14, 0.10, 12),
-      new THREE.MeshStandardMaterial({ color: b.isRemote ? 0xff2b55 : 0xc8a44a, emissive: b.isRemote ? 0xff1644 : 0x443008, metalness: 0.7, roughness: 0.25 })
+      new THREE.CylinderGeometry(0.13, 0.15, 0.11, 12),
+      new THREE.MeshStandardMaterial({ color: b.isRemote ? 0xff2b55 : 0xdcb450, emissive: b.isRemote ? 0xff1644 : 0x4a3408, metalness: 0.65, roughness: 0.25 })
     );
-    cap.position.y = 0.78;
+    cap.position.y = 0.82;
     group.add(cap);
 
     // Glowing crackling spark tip
     const spark = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.11, 0),
+      new THREE.OctahedronGeometry(0.125, 0),
       new THREE.MeshBasicMaterial({ color: b.isRemote ? 0xff4278 : 0xffe44d })
     );
-    spark.position.set(0.06, 0.92, 0);
+    spark.position.set(0.06, 0.96, 0);
     group.add(spark);
 
+    // Always-visible floor ring right around the bomb tile (even when Bomberman is standing on top of it!)
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: b.isRemote ? 0xff4278 : 0xffbe38,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.47, 24), ringMat);
+    floorRing.rotation.x = -Math.PI / 2;
+    floorRing.position.y = 0.032;
+    group.add(floorRing);
+
+    // Subtle blast-range warning cross on floor during final warning window
+    const crossGroup = new THREE.Group();
+    const crossMat = new THREE.MeshBasicMaterial({
+      color: 0xff4a24,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    const span = b.range * 2 + 0.7;
+    const hBar = new THREE.Mesh(new THREE.PlaneGeometry(span, 0.24), crossMat);
+    hBar.rotation.x = -Math.PI / 2;
+    hBar.position.y = 0.028;
+    const vBar = new THREE.Mesh(new THREE.PlaneGeometry(0.24, span), crossMat);
+    vBar.rotation.x = -Math.PI / 2;
+    vBar.position.y = 0.028;
+    crossGroup.add(hBar, vBar);
+    crossGroup.visible = false;
+    group.add(crossGroup);
+
     this.bombGroup.add(group);
-    return { group, sphere, bombMat, spark };
+    return { group, sphere, bombMat, spark, floorRing, ringMat, crossGroup };
   }
 
   rebuildDynamicBoard() {
@@ -1123,16 +1208,22 @@ export class BombermanScene {
         this.bombVisuals.set(b.id, vis);
       }
       vis.group.position.set(b.x, 0, b.y);
-      // Both timed bombs (<0.75s) AND remote bombs nearing their 6s auto-detonate limit (<1.5s) pulse urgently!
       const urgent = b.isRemote ? b.timer < 1.5 : b.timer < 0.75;
       const pulseFreq = urgent ? 24 : b.isRemote ? 6 : 9;
       const pulseAmp = urgent ? 0.16 : 0.07;
       const sc = 1 + Math.sin(this.time * pulseFreq) * pulseAmp;
       vis.sphere.scale.set(sc, 1 / Math.sqrt(sc), sc);
       if (urgent) {
-        vis.bombMat.emissive.setHex(Math.floor(this.time * 18) % 2 === 0 ? 0xcc2200 : 0x330800);
+        const flash = Math.floor(this.time * 18) % 2 === 0;
+        vis.bombMat.emissive.setHex(flash ? 0xcc2200 : 0x330800);
+        vis.ringMat.color.setHex(flash ? 0xff3b24 : 0xffe048);
+        vis.ringMat.opacity = 0.92;
+        vis.crossGroup.visible = true;
       } else {
-        vis.bombMat.emissive.setHex(b.isRemote ? 0x45081a : 0x080c18);
+        vis.bombMat.emissive.setHex(b.isRemote ? 0x520b20 : 0x0d1528);
+        vis.ringMat.color.setHex(b.isRemote ? 0xff4278 : 0xffbe38);
+        vis.ringMat.opacity = 0.55 + Math.sin(this.time * 8) * 0.18;
+        vis.crossGroup.visible = false;
       }
       vis.spark.rotation.y = this.time * 12;
       vis.spark.scale.setScalar(0.8 + Math.sin(this.time * 32) * 0.35);
@@ -1193,17 +1284,17 @@ export class BombermanScene {
         const group = new THREE.Group();
         const tex = this.powerupTextures.get(pu.type);
         const box = new THREE.Mesh(
-          new THREE.BoxGeometry(0.56, 0.56, 0.18),
-          new THREE.MeshStandardMaterial({ map: tex, roughness: 0.2, emissive: 0x222222 })
+          new THREE.BoxGeometry(0.70, 0.70, 0.22),
+          new THREE.MeshStandardMaterial({ map: tex, roughness: 0.18, emissive: 0x303030 })
         );
-        box.position.y = 0.44;
+        box.position.y = 0.50;
         const glow = new THREE.Mesh(
-          new THREE.PlaneGeometry(1.1, 1.1),
+          new THREE.PlaneGeometry(1.3, 1.3),
           new THREE.MeshBasicMaterial({
             map: this.radialGlowTex,
             color: POWERUP_META[pu.type]?.color || '#ffffff',
             transparent: true,
-            opacity: 0.55,
+            opacity: 0.7,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
           })
@@ -1217,11 +1308,32 @@ export class BombermanScene {
       }
       vis.group.position.set(pu.x, 0, pu.y);
       vis.box.rotation.y = this.time * 2.4 + pu.x;
-      vis.box.position.y = 0.44 + Math.sin(this.time * 5 + pu.y) * 0.08;
+      vis.box.position.y = 0.50 + Math.sin(this.time * 5 + pu.y) * 0.09;
     }
   }
 
   updateExitDoor() {
+    // Update Player 1 grid-tile alignment reticle
+    const p1 = this.engine.players[0];
+    if (this.p1Reticle) {
+      const showRet = Boolean(p1 && p1.alive && p1.isHuman && this.engine.state === BM_STATE.PLAYING);
+      this.p1Reticle.visible = showRet;
+      if (showRet) {
+        this.p1Reticle.position.set(Math.round(p1.x), 0.025, Math.round(p1.y));
+      }
+    }
+
+    // Sudden Death next-tile warning flash
+    if (this.sdWarningMesh) {
+      const showSd = this.engine.suddenDeathActive && this.engine.sdIndex < this.engine.sdSpiral.length - 12;
+      this.sdWarningMesh.visible = showSd;
+      if (showSd) {
+        const nextT = this.engine.sdSpiral[this.engine.sdIndex];
+        this.sdWarningMesh.position.set(nextT.x, 0.03, nextT.y);
+        this.sdWarningMesh.material.opacity = 0.35 + Math.abs(Math.sin(this.time * 16)) * 0.45;
+      }
+    }
+
     const door = this.engine.exitDoor;
     if (!door || !door.revealed) {
       this.exitMesh.visible = false;
@@ -1232,11 +1344,14 @@ export class BombermanScene {
     if (door.open) {
       this.exitCoreMat.color.setHex(0x66ff9e);
       this.exitCoreMat.emissive.setHex(0x1ce668);
-      this.exitCoreMat.emissiveIntensity = 1.6 + Math.sin(this.time * 8) * 0.4;
+      this.exitCoreMat.emissiveIntensity = 1.8 + Math.sin(this.time * 8) * 0.45;
+      this.exitBeacon.visible = true;
+      this.exitBeacon.material.opacity = 0.22 + Math.sin(this.time * 6) * 0.12;
     } else {
-      this.exitCoreMat.color.setHex(0x3a648a);
-      this.exitCoreMat.emissive.setHex(0x142a44);
-      this.exitCoreMat.emissiveIntensity = 0.6;
+      this.exitCoreMat.color.setHex(0xffc938);
+      this.exitCoreMat.emissive.setHex(0x9e6600);
+      this.exitCoreMat.emissiveIntensity = 0.9;
+      this.exitBeacon.visible = false;
     }
   }
 

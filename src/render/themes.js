@@ -319,3 +319,58 @@ export function createThemedFloorCanvas(style) {
   }
   return c;
 }
+
+// Bright, crisp mid-tone checkerboard arena floors tailored specifically for Bomberman
+// so black iron bombs, white/red/blue/gold Bombermen, soft blocks, and power-ups ALL pop with high contrast!
+export function createBomberFloorCanvas(style) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const step = 128; // Matches 1x1 arena tiles cleanly (repeat = cols/4, rows/4)
+
+  const palettes = {
+    neon:    { a: '#2e6b5e', b: '#377c6d', line: 'rgba(12, 34, 30, 0.32)', accent: 'rgba(255, 255, 255, 0.08)' },
+    lego:    { a: '#6d7c8f', b: '#7b8ba0', line: 'rgba(20, 28, 42, 0.28)', accent: 'rgba(255, 255, 255, 0.14)' },
+    snow:    { a: '#5d8bb3', b: '#6c9cc4', line: 'rgba(20, 48, 76, 0.25)', accent: 'rgba(235, 248, 255, 0.18)' },
+    jungle:  { a: '#4c7847', b: '#598a53', line: 'rgba(18, 42, 16, 0.30)', accent: 'rgba(190, 240, 140, 0.12)' },
+    scifi:   { a: '#41556e', b: '#4c637f', line: 'rgba(0, 235, 185, 0.22)', accent: 'rgba(0, 240, 190, 0.12)' },
+    volcano: { a: '#634942', b: '#73554d', line: 'rgba(32, 14, 10, 0.34)', accent: 'rgba(255, 130, 60, 0.12)' },
+  };
+  const pal = palettes[style] || palettes.neon;
+
+  for (let y = 0; y < 512; y += step) {
+    for (let x = 0; x < 512; x += step) {
+      const even = ((x / step) + (y / step)) % 2 === 0;
+      ctx.fillStyle = even ? pal.a : pal.b;
+      ctx.fillRect(x, y, step, step);
+
+      // Subtle inner tile bevel highlight for tactile depth
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + 4, y + 4, step - 8, step - 8);
+
+      // Clean tile border
+      ctx.strokeStyle = pal.line;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 1.5, y + 1.5, step - 3, step - 3);
+
+      // LEGO baseplate flat subtle studs on the mid-gray floor
+      if (style === 'lego') {
+        for (const ox of [32, 96]) {
+          for (const oy of [32, 96]) {
+            ctx.beginPath();
+            ctx.arc(x + ox, y + oy, 14, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+        }
+      }
+    }
+  }
+
+  return c;
+}

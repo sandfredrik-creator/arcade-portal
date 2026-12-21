@@ -4,9 +4,12 @@ import { BombermanScene } from './scene.js';
 import { BombermanSoundManager } from '../audio/bomberSound.js';
 
 export class BombermanGameController {
-  constructor(container, aiCount, onReturnMenu) {
+  constructor(container, aiCount, onReturnMenu, options = {}) {
     this.container = container;
     this.onReturnMenu = onReturnMenu;
+    this.isIdleDemo = Boolean(options.isIdleDemo);
+    this.demoElapsed = 0;
+    this.demoMaxSeconds = options.maxDemoSeconds || 32;
     this.disposed = false;
     this.rafId = null;
     this.abortController = new AbortController();
@@ -17,12 +20,18 @@ export class BombermanGameController {
     document.getElementById('minimap-panel')?.classList.add('hidden');
     document.getElementById('fright-bar-wrap')?.classList.add('hidden');
     document.getElementById('bm-stats-bar')?.classList.remove('hidden');
-    document.getElementById('bm-attract-ai')?.classList.remove('hidden');
+    document.getElementById('bm-attract-ai')?.classList.toggle('hidden', this.isIdleDemo);
 
     const titleEl = document.getElementById('attract-title');
     if (titleEl) titleEl.innerHTML = 'BOMBERMAN <span>3D</span>';
+    const promptEl = document.getElementById('btn-play');
+    if (promptEl) promptEl.textContent = this.isIdleDemo ? 'DEMO — PRESS ANY KEY OR TAP FOR MENU' : 'PRESS ANY KEY OR TAP TO START';
     const hintsEl = document.getElementById('attract-hints');
-    if (hintsEl) hintsEl.innerHTML = 'ARROWS / SWIPE MOVE &nbsp;·&nbsp; SPACE / TAP BOMB &nbsp;·&nbsp; E / SHIFT DETONATE &nbsp;·&nbsp; T THEME &nbsp;·&nbsp; C CAM';
+    if (hintsEl) {
+      hintsEl.innerHTML = this.isIdleDemo
+        ? 'ARCADE DEMO MODE'
+        : 'ARROWS / SWIPE MOVE &nbsp;·&nbsp; SPACE / TAP BOMB &nbsp;·&nbsp; E / SHIFT DETONATE &nbsp;·&nbsp; T THEME &nbsp;·&nbsp; C CAM';
+    }
 
     this.jumpBtnEl = document.getElementById('btn-jump-touch');
     this.detBtnEl = document.getElementById('btn-detonate-touch');
@@ -31,6 +40,12 @@ export class BombermanGameController {
     this.engine = new BombermanEngine(aiCount);
     this.scene = new BombermanScene(container, this.engine);
     this.sound = new BombermanSoundManager(this.engine);
+
+    if (this.isIdleDemo) {
+      this.engine.on('demoEnded', () => {
+        if (!this.disposed) this.onReturnMenu?.();
+      });
+    }
 
     // Input state
     this.dirKeyStack = [];
@@ -121,6 +136,7 @@ export class BombermanGameController {
     }, opts);
 
     document.getElementById('btn-play')?.addEventListener('click', () => {
+      if (this.isIdleDemo) { this.onReturnMenu?.(); return; }
       this.sound.playUiClick();
       this.engine.startNewGame();
     }, opts);
@@ -212,6 +228,10 @@ export class BombermanGameController {
       }
 
       if (this.engine.state === BM_STATE.ATTRACT) {
+        if (this.isIdleDemo) {
+          this.onReturnMenu?.();
+          return;
+        }
         if (k === 'c') { this.sound.playUiClick(); this.scene.cycleCameraMode(); this.syncButtons(); return; }
         if (k === 't') { this.sound.playUiClick(); this.scene.cycleThemeMode(); this.syncButtons(); return; }
         if (k === 'm') { this.sound.unlock(); this.sound.toggleMute(); this.syncButtons(); return; }
@@ -241,10 +261,14 @@ export class BombermanGameController {
 
       if (k === ' ') {
         if (this.engine.state === BM_STATE.GAME_OVER || this.engine.state === BM_STATE.MATCH_OVER) {
-          this.sound.playUiClick();
-          this.engine.startNewGame();
+          if (this.engine.endScreenLockTimer <= 0) {
+            this.sound.playUiClick();
+            this.engine.startNewGame();
+          }
         } else if (this.engine.state === BM_STATE.PAUSED) {
           this.engine.togglePause();
+        } else if (this.engine.isBattleMode() && this.engine.players[0] && !this.engine.players[0].alive) {
+          this.engine.spectateFastForward = true;
         } else {
           this.engine.triggerHumanBomb();
         }
@@ -267,8 +291,10 @@ export class BombermanGameController {
         this.toggleVirtualJoystick();
       } else if (k === 'enter') {
         if (this.engine.state === BM_STATE.GAME_OVER || this.engine.state === BM_STATE.MATCH_OVER) {
-          this.sound.playUiClick();
-          this.engine.startNewGame();
+          if (this.engine.endScreenLockTimer <= 0) {
+            this.sound.playUiClick();
+            this.engine.startNewGame();
+          }
         } else if (this.engine.state === BM_STATE.PAUSED) {
           this.engine.togglePause();
         }
@@ -276,7 +302,11 @@ export class BombermanGameController {
     }, { passive: false, signal: this.signal });
 
     window.addEventListener('keyup', (e) => {
-      const d = this.keyToDir(e.key.toLowerCase());
+      const k = e.key.toLowerCase();
+      if (k === ' ') {
+        this.engine.spectateFastForward = false;
+      }
+      const d = this.keyToDir(k);
       if (d !== BM_DIR.NONE) {
         this.dirKeyStack = this.dirKeyStack.filter((item) => item !== d);
       }
@@ -288,11 +318,23 @@ export class BombermanGameController {
       this.joyDir = BM_DIR.NONE;
     }, opts);
 
-    // Touch swipe & quick-tap bomb on canvas
+    // Touch / click interrupt during idle demo or start during attract
     const surface = document.getElementById('canvas-container');
+    surface?.addEventListener('pointerdown', (e) => {
+      if (this.isIdleDemo) {
+        this.onReturnMenu?.();
+        return;
+      }
+      if (e.pointerType !== 'touch' && this.engine.state === BM_STATE.ATTRACT) {
+        this.sound.playUiClick();
+        this.engine.startNewGame();
+      }
+    }, opts);
+
     surface?.addEventListener('touchstart', (e) => {
       this.sound.unlock();
       if (this.engine.state === BM_STATE.ATTRACT) {
+        if (this.isIdleDemo) { this.onReturnMenu?.(); return; }
         this.sound.playUiClick();
         this.engine.startNewGame();
         return;
@@ -449,7 +491,11 @@ export class BombermanGameController {
         const just = (i) => isDown(i) && !Boolean(this.prevPadButtons.get(i));
 
         if (this.engine.state === BM_STATE.ATTRACT) {
-          if (just(14)) { this.engine.setAiCount((this.engine.aiCount + 3) % 4); this.syncAiButtons(); }
+          if (this.isIdleDemo) {
+            for (let i = 0; i < b.length; i++) {
+              if (just(i)) { this.onReturnMenu?.(); return; }
+            }
+          } else if (just(14)) { this.engine.setAiCount((this.engine.aiCount + 3) % 4); this.syncAiButtons(); }
           else if (just(15)) { this.engine.setAiCount((this.engine.aiCount + 1) % 4); this.syncAiButtons(); }
           else if (just(0) || just(9)) { this.sound.playUiClick(); this.engine.startNewGame(); }
         } else {
@@ -517,18 +563,28 @@ export class BombermanGameController {
       }
     }
 
-    // Power-up status line right under top HUD
+    // Power-up status line + Solo Exit Door / Battle Spectating status right under top HUD
     if (this.bmStatsEl && p1) {
-      const tags = [`B:${p1.maxBombs}`, `F:${p1.fireRange}`];
-      if (p1.speedLevel > 0) tags.push(`SPD+${p1.speedLevel}`);
-      if (p1.hasKick) tags.push('KICK');
-      if (p1.hasRemote) {
-        const armed = e.bombs.find((b) => b.ownerId === p1.id && b.isRemote);
-        tags.push(armed ? `REMOTE(E) ${Math.ceil(armed.timer)}s` : 'REMOTE(E)');
+      const isSpectating = e.isBattleMode() && !e.isDemoMode() && e.state === BM_STATE.PLAYING && !p1.alive;
+      if (isSpectating) {
+        this.bmStatsEl.innerHTML = `<span style="color:#ffe229">SPECTATING &nbsp;·&nbsp; HOLD SPACE FOR 3X SPEED</span>`;
+      } else {
+        const tags = [`B:${p1.maxBombs}`, `F:${p1.fireRange}`];
+        if (p1.speedLevel > 0) tags.push(`SPD+${p1.speedLevel}`);
+        if (p1.hasKick) tags.push('KICK');
+        if (p1.hasRemote) {
+          const armed = e.bombs.find((b) => b.ownerId === p1.id && b.isRemote);
+          tags.push(armed ? `REMOTE(E) ${Math.ceil(armed.timer)}s` : 'REMOTE(E)');
+        }
+        if (p1.hasPierce) tags.push('PIERCE');
+        if (p1.curse) tags.push(`<span class="curse-tag">☠ ${p1.curse} ${Math.ceil(p1.curseTimer)}s</span>`);
+        if (!e.isBattleMode() && !e.isDemoMode() && e.monsters.every((m) => !m.alive)) {
+          tags.push(e.exitDoor?.revealed
+            ? `<span style="color:#66ff9e">EXIT OPEN!</span>`
+            : `<span style="color:#ffe229">FIND EXIT!</span>`);
+        }
+        this.bmStatsEl.innerHTML = tags.join(' &nbsp;·&nbsp; ');
       }
-      if (p1.hasPierce) tags.push('PIERCE');
-      if (p1.curse) tags.push(`<span class="curse-tag">☠ ${p1.curse} ${Math.ceil(p1.curseTimer)}s</span>`);
-      this.bmStatsEl.innerHTML = tags.join(' &nbsp;·&nbsp; ');
     }
 
     // Show touch Remote Detonate button whenever Player 1 holds Remote Detonator on touch/stick
@@ -537,13 +593,18 @@ export class BombermanGameController {
       this.detBtnEl.classList.toggle('hidden', !showDet);
     }
 
-    // Center Arcade Banner
+    // Center Arcade Banner (with crisp GO! launch cue at end of intro!)
     if (this.bannerEl) {
       const themeName = this.scene.getActiveTheme()?.name || 'NEON ARCADE';
       if (e.state === BM_STATE.ROUND_INTRO) {
-        const head = e.isBattleMode() ? `ROUND ${e.round}` : `STAGE ${e.level}`;
-        this.bannerEl.innerHTML = `${head}<span class="banner-sub">${themeName}</span>`;
-        this.bannerEl.className = 'center-banner ready';
+        if (e.stateTimer <= 0.38) {
+          this.bannerEl.innerHTML = `GO!`;
+          this.bannerEl.className = 'center-banner clear';
+        } else {
+          const head = e.isBattleMode() ? `ROUND ${e.round}` : `STAGE ${e.level}`;
+          this.bannerEl.innerHTML = `${head}<span class="banner-sub">${themeName}</span>`;
+          this.bannerEl.className = 'center-banner ready';
+        }
       } else if (e.state === BM_STATE.ROUND_OVER) {
         const winText = e.roundWinner ? `${e.roundWinner.name} WINS!` : 'DRAW GAME!';
         this.bannerEl.innerHTML = `${winText}<span class="banner-sub">FIRST TO ${BATTLE_WINS_TARGET} WINS</span>`;
@@ -585,6 +646,14 @@ export class BombermanGameController {
     this.rafId = requestAnimationFrame(this.loop);
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
+
+    if (this.isIdleDemo) {
+      this.demoElapsed += dt;
+      if (this.demoElapsed >= this.demoMaxSeconds) {
+        this.onReturnMenu?.();
+        return;
+      }
+    }
 
     this.pollInputAndGamepads();
     this.engine.update(dt);

@@ -7,13 +7,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#050816" />
-  <title>ISO ARCADE 3D — Pac-Man &amp; Bomberman</title>
+  <title>ISO ARCADE 3D — Pac-Man, Bomberman &amp; Arkanoid</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div id="app">
     <!-- 3D WebGL Isometric Canvas -->
     <div id="canvas-container" aria-label="Isometric 3D Arcade Canvas"></div>
+
+    <!-- Full-Bleed Embedded Game Host (for Isometric Arkanoid) -->
+    <iframe id="game-iframe" class="game-iframe hidden" title="Isometric Arkanoid" allow="autoplay; gamepad"></iframe>
 
     <!-- === ARCADE GAME SELECTOR MENU (Start Screen) === -->
     <section id="overlay-arcade-menu" class="arcade-menu">
@@ -42,6 +45,13 @@
             <button type="button" class="ai-opt active" data-ai="3">3 AI</button>
           </div>
           <span class="tile-cta">PLAY BOMBERMAN</span>
+        </div>
+
+        <div id="arcade-pick-arkanoid" class="menu-tile" role="button" tabindex="0">
+          <span class="tile-num">03</span>
+          <h2 class="tile-name cyan">ARKANOID</h2>
+          <p class="tile-desc">1986 Taito Tribute · 7 Capsules · 12 Classic Rounds</p>
+          <span class="tile-cta">PLAY ARKANOID</span>
         </div>
       </div>
 

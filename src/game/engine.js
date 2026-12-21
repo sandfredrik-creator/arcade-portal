@@ -631,6 +631,7 @@ export class PacmanEngine {
 
     if (this.maze.dotsRemaining <= 0) {
       if (this.isDemoMode()) {
+        this.emit('demoEnded', { reason: 'clear' });
         this.resetDemoRun();
         return;
       }
@@ -734,7 +735,7 @@ export class PacmanEngine {
           return;
         } else if (g.state === GHOST_STATE.ACTIVE) {
           if (this.isDemoMode()) {
-            // Silent demo reset if Demo Pac-Man gets caught!
+            this.emit('demoEnded', { reason: 'caught' });
             this.resetDemoRun();
             return;
           }

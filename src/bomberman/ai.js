@@ -85,9 +85,10 @@ export class BombermanAI {
       }
       if (cur.dist >= maxDepth) continue;
 
-      // Shuffle neighbor order slightly so bots look organic
-      const dirs = BM_DIRS;
-      for (const d of dirs) {
+      // Shuffle neighbor order slightly so bots look organic & don't circle predictably
+      const startOff = Math.floor(Math.random() * 4);
+      for (let i = 0; i < 4; i++) {
+        const d = BM_DIRS[(startOff + i) % 4];
         const nx = cur.x + d.x;
         const ny = cur.y + d.y;
         if (nx < 0 || nx >= BM_COLS || ny < 0 || ny >= BM_ROWS) continue;
@@ -183,16 +184,32 @@ export class BombermanAI {
         return true;
       }
     }
-    // Check rival bombermen within blast range line-of-sight
+    // Check rival bombermen within CLEAR line-of-sight blast range (don't bomb through hard pillars!)
     for (const other of engine.players) {
       if (!other.alive || other.id === bot.id) continue;
       const ox = Math.round(other.x);
       const oy = Math.round(other.y);
-      if ((ox === x && Math.abs(oy - y) <= bot.fireRange) || (oy === y && Math.abs(ox - x) <= bot.fireRange)) {
-        return true;
+      if (ox === x && Math.abs(oy - y) <= bot.fireRange) {
+        if (this.hasClearLine(engine, x, y, ox, oy)) return true;
+      } else if (oy === y && Math.abs(ox - x) <= bot.fireRange) {
+        if (this.hasClearLine(engine, x, y, ox, oy)) return true;
       }
     }
     return false;
+  }
+
+  hasClearLine(engine, x1, y1, x2, y2) {
+    const dx = Math.sign(x2 - x1);
+    const dy = Math.sign(y2 - y1);
+    let cx = x1 + dx;
+    let cy = y1 + dy;
+    let guard = 0;
+    while ((cx !== x2 || cy !== y2) && guard++ < 10) {
+      if (engine.grid[cy]?.[cx] === BM_TILE.HARD) return false;
+      cx += dx;
+      cy += dy;
+    }
+    return true;
   }
 
   getInputForBot(engine, bot, dt) {
@@ -297,7 +314,36 @@ export class BombermanAI {
       return { dir, wantBomb: false, wantRemote };
     }
 
-    // 5. Fallback: drift safely toward arena center (especially helpful in Sudden Death!)
+    // 5. Endgame aggression: if few soft blocks remain, hunt directly toward nearest living rival!
+    let nearestEnemy = null;
+    let nearestDist = Infinity;
+    for (const other of engine.players) {
+      if (!other.alive || other.id === bot.id) continue;
+      const d = Math.hypot(other.x - tx, other.y - ty);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearestEnemy = other;
+      }
+    }
+    if (nearestEnemy) {
+      const ex = Math.round(nearestEnemy.x);
+      const ey = Math.round(nearestEnemy.y);
+      const chase = this.bfsToGoal(
+        engine,
+        danger,
+        tx,
+        ty,
+        (x, y) => Math.abs(x - ex) + Math.abs(y - ey) <= 2,
+        16
+      );
+      if (chase.found) {
+        dir = chase.dir;
+        this.plans.set(bot.id, { dir });
+        return { dir, wantBomb: false, wantRemote };
+      }
+    }
+
+    // 6. Fallback: drift safely toward arena center (especially helpful in Sudden Death!)
     const cx = Math.floor(BM_COLS / 2);
     const cy = Math.floor(BM_ROWS / 2);
     const centerSearch = this.bfsToGoal(

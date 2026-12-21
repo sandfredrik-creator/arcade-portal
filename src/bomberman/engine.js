@@ -93,9 +93,11 @@ export class BombermanEngine {
 
     this.humanInput = {
       dir: BM_DIR.NONE,
-      wantBomb: false,
+      bombBuffer: 0,
       wantRemote: false,
     };
+    this.endScreenLockTimer = 0;
+    this.spectateFastForward = false;
 
     this.startAttractDemo();
   }
@@ -160,10 +162,12 @@ export class BombermanEngine {
   }
 
   triggerHumanBomb() {
-    this.humanInput.wantBomb = true;
+    if (this.state !== BM_STATE.PLAYING) return;
+    this.humanInput.bombBuffer = 0.16; // Crisp 160ms input buffer for effortless bomb chaining!
   }
 
   triggerHumanRemote() {
+    if (this.state !== BM_STATE.PLAYING) return;
     this.humanInput.wantRemote = true;
   }
 
@@ -198,7 +202,9 @@ export class BombermanEngine {
     this.roundWinner = null;
     this.setupArena(false);
     this.state = BM_STATE.ROUND_INTRO;
-    this.stateTimer = 1.9;
+    this.stateTimer = 1.55;
+    this.endScreenLockTimer = 0;
+    this.spectateFastForward = false;
     this.emit('gameStart', { level: this.level, aiCount: this.aiCount });
     this.emit('boardReset', { level: this.level });
   }
@@ -213,7 +219,8 @@ export class BombermanEngine {
     this.roundWinner = null;
     this.setupArena(false);
     this.state = BM_STATE.ROUND_INTRO;
-    this.stateTimer = 1.8;
+    this.stateTimer = 1.45;
+    this.spectateFastForward = false;
     this.emit('boardReset', { level: this.level });
   }
 
@@ -230,7 +237,7 @@ export class BombermanEngine {
     this.sdIndex = 0;
     this.sdDropTimer = 0;
     this.suddenDeathActive = false;
-    this.humanInput = { dir: BM_DIR.NONE, wantBomb: false, wantRemote: false };
+    this.humanInput = { dir: BM_DIR.NONE, bombBuffer: 0, wantRemote: false };
 
     // 1. Build classic 15x13 checkerboard arena
     this.grid = [];
@@ -277,7 +284,7 @@ export class BombermanEngine {
         animTime: Math.random() * 6,
         maxBombs: keepUpgrades ? prevP1.maxBombs : 1,
         activeBombs: 0,
-        fireRange: keepUpgrades ? prevP1.fireRange : 2,
+        fireRange: keepUpgrades ? prevP1.fireRange : 1, // Authentic classic Bomberman starts at Fire Range 1!
         speedLevel: keepUpgrades ? prevP1.speedLevel : 0,
         hasKick: keepUpgrades ? prevP1.hasKick : false,
         hasRemote: keepUpgrades ? prevP1.hasRemote : false,
@@ -392,12 +399,18 @@ export class BombermanEngine {
   update(dt) {
     const cdt = Math.min(dt, 0.05);
 
-    if (this.state === BM_STATE.PAUSED || this.state === BM_STATE.GAME_OVER || this.state === BM_STATE.MATCH_OVER) {
+    if (this.state === BM_STATE.PAUSED) {
+      return;
+    }
+
+    if (this.state === BM_STATE.GAME_OVER || this.state === BM_STATE.MATCH_OVER) {
+      if (this.endScreenLockTimer > 0) this.endScreenLockTimer = Math.max(0, this.endScreenLockTimer - cdt);
       return;
     }
 
     if (this.state === BM_STATE.ROUND_INTRO) {
       this.stateTimer -= cdt;
+      this.humanInput.bombBuffer = 0; // Never accidentally drop a bomb before GO!
       if (this.stateTimer <= 0) {
         this.state = BM_STATE.PLAYING;
       }
@@ -408,9 +421,9 @@ export class BombermanEngine {
       this.stateTimer -= cdt;
       this.updateFlames(cdt);
       if (this.stateTimer <= 0) {
-        // Check if someone hit target wins!
         if (this.roundWinner && (this.winCounts.get(this.roundWinner.id) || 0) >= BATTLE_WINS_TARGET) {
           this.state = BM_STATE.MATCH_OVER;
+          this.endScreenLockTimer = 0.9;
           this.emit('matchOver', { winner: this.roundWinner });
         } else {
           this.startNextStageOrRound();
@@ -428,13 +441,19 @@ export class BombermanEngine {
     }
 
     // === PLAYING or ATTRACT DEMO ===
-    this.updateRoundTimerAndSuddenDeath(cdt);
-    this.updatePlayers(cdt);
-    this.updateMonsters(cdt);
-    this.updateBombs(cdt);
-    this.updateFlames(cdt);
-    this.updatePowerups(cdt);
-    this.checkWinOrLoss();
+    // Allow 2.6x fast-forward when spectating remaining AI bots in Battle Mode!
+    const isSpectating = this.isBattleMode() && !this.isDemoMode() && this.players[0] && !this.players[0].alive;
+    const simSteps = (isSpectating && this.spectateFastForward) ? 3 : 1;
+    for (let s = 0; s < simSteps; s++) {
+      if (this.state !== BM_STATE.PLAYING && this.state !== BM_STATE.ATTRACT) break;
+      this.updateRoundTimerAndSuddenDeath(cdt);
+      this.updatePlayers(cdt);
+      this.updateMonsters(cdt);
+      this.updateBombs(cdt);
+      this.updateFlames(cdt);
+      this.updatePowerups(cdt);
+      this.checkWinOrLoss();
+    }
   }
 
   updateRoundTimerAndSuddenDeath(dt) {
@@ -498,9 +517,11 @@ export class BombermanEngine {
 
       if (p.isHuman) {
         moveDir = this.humanInput.dir;
-        wantBomb = this.humanInput.wantBomb;
+        if (this.humanInput.bombBuffer > 0) {
+          this.humanInput.bombBuffer = Math.max(0, this.humanInput.bombBuffer - dt);
+          wantBomb = true;
+        }
         wantRemote = this.humanInput.wantRemote;
-        this.humanInput.wantBomb = false;
         this.humanInput.wantRemote = false;
       } else {
         const aiAct = this.ai.getInputForBot(this, p, dt);
@@ -520,7 +541,9 @@ export class BombermanEngine {
         wantBomb = true;
       }
 
-      if (wantBomb) this.placeBomb(p);
+      if (wantBomb && this.placeBomb(p) && p.isHuman) {
+        this.humanInput.bombBuffer = 0;
+      }
       if (wantRemote) this.detonateRemoteBomb(p);
 
       // Move player with signature Bomberman smooth pillar corner-sliding!
@@ -633,11 +656,11 @@ export class BombermanEngine {
         p.x += dir.x * step;
         p.moving = true;
       } else {
-        // Signature Bomberman Corner Slide! If near the edge of a pillar, slide smoothly around it!
+        // Signature Bomberman Corner Slide! Smoothly glide around pillars even on slight misalignment!
         const slideDir = p.y > curRow ? 1 : -1;
         const altRow = curRow + slideDir;
-        if (Math.abs(p.y - curRow) > 0.14 && !this.isBlockedForPlayer(p, aheadCol, altRow)) {
-          p.y += slideDir * step * 0.95;
+        if (Math.abs(p.y - curRow) > 0.08 && !this.isBlockedForPlayer(p, aheadCol, altRow)) {
+          p.y += slideDir * step * 1.12;
           p.moving = true;
         } else {
           // Move right up to tile center and stop cleanly
@@ -667,8 +690,8 @@ export class BombermanEngine {
       } else {
         const slideDir = p.x > curCol ? 1 : -1;
         const altCol = curCol + slideDir;
-        if (Math.abs(p.x - curCol) > 0.14 && !this.isBlockedForPlayer(p, altCol, aheadRow)) {
-          p.x += slideDir * step * 0.95;
+        if (Math.abs(p.x - curCol) > 0.08 && !this.isBlockedForPlayer(p, altCol, aheadRow)) {
+          p.x += slideDir * step * 1.12;
           p.moving = true;
         } else {
           const distToCenter = (curRow - p.y) * dir.y;
@@ -801,6 +824,7 @@ export class BombermanEngine {
         if (tile === BM_TILE.SOFT) {
           this.grid[ny][nx] = BM_TILE.EMPTY;
           destroyedSoft.push({ x: nx, y: ny });
+          if (owner && owner.isHuman) this.addScore(10); // Classic +10 pts per blasted brick!
           // Immediately wake any nearby stopped monsters so they spring out as soon as a wall opens!
           for (const m of this.monsters) {
             if (m.alive && m.dir === BM_DIR.NONE && Math.abs(m.x - nx) + Math.abs(m.y - ny) <= 2.2) {
@@ -1123,10 +1147,11 @@ export class BombermanEngine {
   }
 
   checkWinOrLoss() {
-    // 1. Live Attract Demo: reset silently when 1 or fewer bots survive
+    // 1. Live Attract Demo: emit demoEnded and reset silently when 1 or fewer bots survive
     if (this.isDemoMode()) {
       const alive = this.players.filter((p) => p.alive);
       if (alive.length <= 1 || this.roundTimer <= 0) {
+        this.emit('demoEnded', { reason: 'roundEnd' });
         this.setupArena(true);
         this.emit('boardReset', { level: 1 });
       }
@@ -1156,6 +1181,7 @@ export class BombermanEngine {
       this.lives--;
       if (this.lives <= 0) {
         this.state = BM_STATE.GAME_OVER;
+        this.endScreenLockTimer = 0.9;
         this.emit('gameOver', { score: this.score, highScore: this.highScore });
       } else {
         // Respawn Player 1 at (1,1) with brief invulnerability shimmer!

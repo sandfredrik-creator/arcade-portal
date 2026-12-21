@@ -6,9 +6,12 @@ import { TacticalMiniMap } from '../ui/minimap.js';
 import { HudController } from '../ui/hud.js';
 
 export class PacmanGameController {
-  constructor(container, onReturnMenu) {
+  constructor(container, onReturnMenu, options = {}) {
     this.container = container;
     this.onReturnMenu = onReturnMenu;
+    this.isIdleDemo = Boolean(options.isIdleDemo);
+    this.demoElapsed = 0;
+    this.demoMaxSeconds = options.maxDemoSeconds || 32;
     this.disposed = false;
     this.rafId = null;
 
@@ -21,8 +24,14 @@ export class PacmanGameController {
 
     const titleEl = document.getElementById('attract-title');
     if (titleEl) titleEl.innerHTML = 'PAC-MAN <span>3D</span>';
+    const promptEl = document.getElementById('btn-play');
+    if (promptEl) promptEl.textContent = this.isIdleDemo ? 'DEMO — PRESS ANY KEY OR TAP FOR MENU' : 'PRESS ANY KEY OR TAP TO START';
     const hintsEl = document.getElementById('attract-hints');
-    if (hintsEl) hintsEl.innerHTML = 'ARROWS / SWIPE MOVE &nbsp;·&nbsp; SPACE / TAP JUMP &nbsp;·&nbsp; T THEME &nbsp;·&nbsp; C CAM';
+    if (hintsEl) {
+      hintsEl.innerHTML = this.isIdleDemo
+        ? 'ARCADE DEMO MODE'
+        : 'ARROWS / SWIPE MOVE &nbsp;·&nbsp; SPACE / TAP JUMP &nbsp;·&nbsp; T THEME &nbsp;·&nbsp; C CAM';
+    }
     const levelLbl = document.getElementById('hud-level-label');
     if (levelLbl) levelLbl.textContent = 'LEVEL';
     const jumpBtn = document.getElementById('btn-jump-touch');
@@ -38,6 +47,10 @@ export class PacmanGameController {
     let hud = null;
     this.input = new InputManager(this.engine, {
       onStart: () => {
+        if (this.isIdleDemo) {
+          this.onReturnMenu?.();
+          return;
+        }
         this.sound.playUiClick();
         this.engine.startNewGame();
       },
@@ -70,6 +83,12 @@ export class PacmanGameController {
     hud = new HudController(this.engine, this.scene, this.sound, this.input, onReturnMenu);
     this.hud = hud;
 
+    if (this.isIdleDemo) {
+      this.engine.on('demoEnded', () => {
+        if (!this.disposed) this.onReturnMenu?.();
+      });
+    }
+
     this.onResize = () => this.scene.resize();
     window.addEventListener('resize', this.onResize);
     window.addEventListener('orientationchange', this.onResize);
@@ -86,6 +105,14 @@ export class PacmanGameController {
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
     this.totalTime += dt;
+
+    if (this.isIdleDemo) {
+      this.demoElapsed += dt;
+      if (this.demoElapsed >= this.demoMaxSeconds) {
+        this.onReturnMenu?.();
+        return;
+      }
+    }
 
     this.input.pollGamepads();
     this.engine.update(dt);
