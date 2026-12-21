@@ -369,6 +369,9 @@ export class BombermanEngine {
           alive: true,
           animTime: Math.random() * 5,
           lastTileKey: '',
+          idleRetryTimer: 0,
+          dashActive: false,
+          turnCooldown: 0,
         });
       }
     }
@@ -798,6 +801,13 @@ export class BombermanEngine {
         if (tile === BM_TILE.SOFT) {
           this.grid[ny][nx] = BM_TILE.EMPTY;
           destroyedSoft.push({ x: nx, y: ny });
+          // Immediately wake any nearby stopped monsters so they spring out as soon as a wall opens!
+          for (const m of this.monsters) {
+            if (m.alive && m.dir === BM_DIR.NONE && Math.abs(m.x - nx) + Math.abs(m.y - ny) <= 2.2) {
+              m.idleRetryTimer = 0;
+              m.lastTileKey = '';
+            }
+          }
           const key = `${nx},${ny}`;
           if (this.hiddenPowerups.has(key)) {
             const pType = this.hiddenPowerups.get(key);
@@ -906,46 +916,167 @@ export class BombermanEngine {
     this.emit('powerupPicked', { player: p, type: pu.type, label: meta?.label || '', color: meta?.color || '#fff', x: pu.x, y: pu.y });
   }
 
+  bfsMonsterStep(sx, sy, tx, ty, maxDepth = 12) {
+    const visited = new Uint8Array(BM_COLS * BM_ROWS);
+    const queue = [{ x: sx, y: sy, firstDir: BM_DIR.NONE, dist: 0 }];
+    visited[sy * BM_COLS + sx] = 1;
+
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      if (cur.x === tx && cur.y === ty && cur.firstDir !== BM_DIR.NONE) {
+        return cur.firstDir;
+      }
+      if (cur.dist >= maxDepth) continue;
+
+      for (const d of BM_DIRS) {
+        const nx = cur.x + d.x;
+        const ny = cur.y + d.y;
+        if (nx <= 0 || nx >= BM_COLS - 1 || ny <= 0 || ny >= BM_ROWS - 1) continue;
+        const k = ny * BM_COLS + nx;
+        if (visited[k]) continue;
+        if (this.grid[ny][nx] !== BM_TILE.EMPTY) continue;
+        if (this.hasBombAt(nx, ny) || this.hasActiveFlameAt(nx, ny)) continue;
+        visited[k] = 1;
+        queue.push({
+          x: nx,
+          y: ny,
+          firstDir: cur.firstDir === BM_DIR.NONE ? d : cur.firstDir,
+          dist: cur.dist + 1,
+        });
+      }
+    }
+    return BM_DIR.NONE;
+  }
+
+  hasClearLineOfSight(x1, y1, x2, y2) {
+    if (x1 !== x2 && y1 !== y2) return false;
+    const dx = Math.sign(x2 - x1);
+    const dy = Math.sign(y2 - y1);
+    let cx = x1 + dx;
+    let cy = y1 + dy;
+    let steps = 0;
+    while ((cx !== x2 || cy !== y2) && steps++ < 10) {
+      if (this.grid[cy]?.[cx] !== BM_TILE.EMPTY || this.hasBombAt(cx, cy)) return false;
+      cx += dx;
+      cy += dy;
+    }
+    return true;
+  }
+
+  isTileImminentBlast(col, row) {
+    if (this.hasActiveFlameAt(col, row)) return true;
+    for (const b of this.bombs) {
+      if (b.timer > 1.35) continue;
+      const bx = Math.round(b.x);
+      const by = Math.round(b.y);
+      if (bx === col && Math.abs(by - row) <= b.range) return true;
+      if (by === row && Math.abs(bx - col) <= b.range) return true;
+    }
+    return false;
+  }
+
   updateMonsters(dt) {
     const p1 = this.players[0];
+    const p1x = p1 && p1.alive ? Math.round(p1.x) : -1;
+    const p1y = p1 && p1.alive ? Math.round(p1.y) : -1;
+
     for (const m of this.monsters) {
       if (!m.alive) continue;
       m.animTime += dt;
+      if (m.idleRetryTimer > 0) m.idleRetryTimer -= dt;
 
-      const step = m.type.speed * dt;
       const cx = Math.round(m.x);
       const cy = Math.round(m.y);
 
-      // Decide at tile centers
-      if (Math.hypot(m.x - cx, m.y - cy) < 0.14) {
-        const key = `${cx},${cy}`;
-        const blockedAhead =
-          this.grid[cy + m.dir.y]?.[cx + m.dir.x] !== BM_TILE.EMPTY ||
-          this.hasBombAt(cx + m.dir.x, cy + m.dir.y);
+      // Minvo predator dash when spotting Player 1 straight down an open hallway!
+      m.dashActive = false;
+      if (m.type.id === 'minvo' && p1 && p1.alive && this.hasClearLineOfSight(cx, cy, p1x, p1y)) {
+        const dist = Math.abs(cx - p1x) + Math.abs(cy - p1y);
+        if (dist > 0 && dist <= 7) {
+          m.dashActive = true;
+        }
+      }
 
-        if (m.lastTileKey !== key || blockedAhead) {
+      const speedMult = m.dashActive ? 1.38 : 1.0;
+      const step = m.type.speed * speedMult * dt;
+      const nearCenter = Math.hypot(m.x - cx, m.y - cy) < 0.14;
+
+      // Always re-evaluate if stopped (NONE) so monsters NEVER stay stuck after nearby walls are blasted!
+      if (nearCenter) {
+        const key = `${cx},${cy}`;
+        const isStopped = m.dir === BM_DIR.NONE;
+        const blockedAhead =
+          isStopped ||
+          this.grid[cy + m.dir.y]?.[cx + m.dir.x] !== BM_TILE.EMPTY ||
+          this.hasBombAt(cx + m.dir.x, cy + m.dir.y) ||
+          this.hasActiveFlameAt(cx + m.dir.x, cy + m.dir.y);
+
+        const needDecision =
+          (isStopped && m.idleRetryTimer <= 0) ||
+          blockedAhead ||
+          m.lastTileKey !== key;
+
+        if (needDecision) {
           m.lastTileKey = key;
           m.x = cx;
           m.y = cy;
+
           const openDirs = BM_DIRS.filter((d) => {
             const nx = cx + d.x;
             const ny = cy + d.y;
-            return this.grid[ny]?.[nx] === BM_TILE.EMPTY && !this.hasBombAt(nx, ny);
+            return (
+              this.grid[ny]?.[nx] === BM_TILE.EMPTY &&
+              !this.hasBombAt(nx, ny) &&
+              !this.hasActiveFlameAt(nx, ny)
+            );
           });
 
-          if (openDirs.length > 0) {
-            if (p1 && p1.alive && Math.random() < m.type.chaseChance) {
-              openDirs.sort((a, b) => {
-                const da = Math.hypot(cx + a.x - p1.x, cy + a.y - p1.y);
-                const db = Math.hypot(cx + b.x - p1.x, cy + b.y - p1.y);
-                return da - db;
-              });
-              m.dir = openDirs[0];
-            } else {
-              m.dir = openDirs[Math.floor(Math.random() * openDirs.length)];
-            }
-          } else {
+          if (openDirs.length === 0) {
             m.dir = BM_DIR.NONE;
+            m.idleRetryTimer = 0.14; // Quickly retry until a wall or bomb clears!
+          } else {
+            // Prefer directions that don't walk into imminent blasts (smart Onil & Minvo dodge bombs!)
+            const safeDirs = openDirs.filter((d) => !this.isTileImminentBlast(cx + d.x, cy + d.y));
+            const candidates = (safeDirs.length > 0 && (m.type.id !== 'balloom' || Math.random() < 0.65))
+              ? safeDirs
+              : openDirs;
+
+            // Avoid instant 180° ping-pong reversal when other turns exist
+            const reverse = m.dir === BM_DIR.UP ? BM_DIR.DOWN
+              : m.dir === BM_DIR.DOWN ? BM_DIR.UP
+              : m.dir === BM_DIR.LEFT ? BM_DIR.RIGHT
+              : m.dir === BM_DIR.RIGHT ? BM_DIR.LEFT
+              : BM_DIR.NONE;
+            const forwardCandidates = candidates.length > 1
+              ? candidates.filter((d) => d !== reverse)
+              : candidates;
+
+            let chosen = BM_DIR.NONE;
+
+            // 1. If fleeing an imminent bomb on current tile, prioritize escaping to a safe neighbor!
+            if (this.isTileImminentBlast(cx, cy) && safeDirs.length > 0) {
+              chosen = safeDirs[Math.floor(Math.random() * safeDirs.length)];
+            }
+            // 2. Minvo & Onil use real BFS pathfinding to weave around pillars toward Player 1!
+            else if (p1 && p1.alive && m.type.id !== 'balloom' && Math.random() < m.type.chaseChance) {
+              const depth = m.type.id === 'minvo' ? 14 : 9;
+              const bfsDir = this.bfsMonsterStep(cx, cy, p1x, p1y, depth);
+              if (bfsDir !== BM_DIR.NONE && candidates.includes(bfsDir)) {
+                chosen = bfsDir;
+              }
+            }
+
+            // 3. Dynamic intersection wandering: actively take turns at junctions instead of only hitting walls!
+            if (chosen === BM_DIR.NONE) {
+              const isJunction = forwardCandidates.length >= 2;
+              if (!blockedAhead && forwardCandidates.includes(m.dir) && (!isJunction || Math.random() < 0.52)) {
+                chosen = m.dir;
+              } else {
+                chosen = forwardCandidates[Math.floor(Math.random() * forwardCandidates.length)];
+              }
+            }
+
+            m.dir = chosen;
           }
         }
       }
@@ -953,15 +1084,25 @@ export class BombermanEngine {
       if (m.dir !== BM_DIR.NONE) {
         const nx = m.x + m.dir.x * step;
         const ny = m.y + m.dir.y * step;
+        // Keep neatly centered on perpendicular axis
+        if (m.dir.x !== 0) m.y += (cy - m.y) * Math.min(1, dt * 16);
+        if (m.dir.y !== 0) m.x += (cx - m.x) * Math.min(1, dt * 16);
+
         const checkC = m.dir.x > 0 ? Math.ceil(nx) : m.dir.x < 0 ? Math.floor(nx) : Math.round(m.x);
         const checkR = m.dir.y > 0 ? Math.ceil(ny) : m.dir.y < 0 ? Math.floor(ny) : Math.round(m.y);
-        if (this.grid[checkR]?.[checkC] === BM_TILE.EMPTY && !this.hasBombAt(checkC, checkR)) {
+        if (
+          this.grid[checkR]?.[checkC] === BM_TILE.EMPTY &&
+          !this.hasBombAt(checkC, checkR) &&
+          !this.hasActiveFlameAt(checkC, checkR)
+        ) {
           m.x = nx;
           m.y = ny;
         } else {
           m.x = Math.round(m.x);
           m.y = Math.round(m.y);
           m.lastTileKey = '';
+          m.dir = BM_DIR.NONE;
+          m.idleRetryTimer = 0;
         }
       }
 

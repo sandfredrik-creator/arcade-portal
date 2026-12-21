@@ -1055,9 +1055,43 @@ export class BombermanScene {
       vis.shadow.visible = m.alive;
       if (!m.alive) continue;
 
-      const hop = Math.abs(Math.sin(m.animTime * 7)) * 0.14;
+      const t = m.animTime;
+      const isMoving = m.dir !== BM_DIR.NONE;
+
+      // Distinct playful 3D movement personality per monster type!
+      let hop = 0;
+      let sx = 1;
+      let sy = 1;
+      let tiltX = 0;
+      let tiltZ = 0;
+
+      if (m.type.id === 'balloom') {
+        // Cheerful rhythmic bouncy balloon with squash-and-stretch!
+        const wave = Math.sin(t * 7.5);
+        hop = Math.max(0, wave) * 0.24;
+        const stretch = wave > 0 ? wave * 0.12 : wave * 0.10;
+        sy = 1 + stretch;
+        sx = 1 - stretch * 0.5;
+        tiltZ = isMoving ? Math.cos(t * 7.5) * 0.12 : 0;
+      } else if (m.type.id === 'onil') {
+        // Playful wobbling chase glide leaning into turns!
+        hop = 0.05 + Math.abs(Math.sin(t * 9.5)) * 0.12;
+        tiltZ = Math.sin(t * 9.5) * 0.16;
+        tiltX = isMoving ? 0.14 : 0;
+      } else {
+        // Minvo: aggressive pulsing hunter that surges forward when dashing!
+        const rate = m.dashActive ? 18 : 11;
+        hop = 0.08 + Math.abs(Math.sin(t * rate)) * (m.dashActive ? 0.22 : 0.14);
+        const pulse = 1 + Math.sin(t * rate) * (m.dashActive ? 0.12 : 0.06);
+        sx = pulse;
+        sy = 1 / Math.sqrt(pulse);
+        tiltX = m.dashActive ? 0.28 : (isMoving ? 0.12 : 0);
+      }
+
       vis.group.position.set(m.x, hop, m.y);
+      vis.group.scale.set(sx, sy, sx);
       vis.shadow.position.set(m.x, 0.02, m.y);
+      vis.shadow.scale.setScalar(Math.max(0.6, 1 - hop * 0.9));
 
       let targetYaw = vis.yaw;
       if (m.dir === BM_DIR.DOWN) targetYaw = 0;
@@ -1067,8 +1101,9 @@ export class BombermanScene {
       let diff = targetYaw - vis.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      vis.yaw += diff * (1 - Math.exp(-16 * dt));
-      vis.group.rotation.y = vis.yaw;
+      vis.yaw += diff * (1 - Math.exp(-18 * dt));
+      vis.group.rotation.order = 'YXZ';
+      vis.group.rotation.set(tiltX, vis.yaw, tiltZ);
     }
   }
 
@@ -1088,13 +1123,16 @@ export class BombermanScene {
         this.bombVisuals.set(b.id, vis);
       }
       vis.group.position.set(b.x, 0, b.y);
-      const urgent = !b.isRemote && b.timer < 0.75;
-      const pulseFreq = urgent ? 24 : 9;
+      // Both timed bombs (<0.75s) AND remote bombs nearing their 6s auto-detonate limit (<1.5s) pulse urgently!
+      const urgent = b.isRemote ? b.timer < 1.5 : b.timer < 0.75;
+      const pulseFreq = urgent ? 24 : b.isRemote ? 6 : 9;
       const pulseAmp = urgent ? 0.16 : 0.07;
       const sc = 1 + Math.sin(this.time * pulseFreq) * pulseAmp;
       vis.sphere.scale.set(sc, 1 / Math.sqrt(sc), sc);
       if (urgent) {
         vis.bombMat.emissive.setHex(Math.floor(this.time * 18) % 2 === 0 ? 0xcc2200 : 0x330800);
+      } else {
+        vis.bombMat.emissive.setHex(b.isRemote ? 0x45081a : 0x080c18);
       }
       vis.spark.rotation.y = this.time * 12;
       vis.spark.scale.setScalar(0.8 + Math.sin(this.time * 32) * 0.35);

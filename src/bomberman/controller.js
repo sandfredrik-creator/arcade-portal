@@ -522,7 +522,10 @@ export class BombermanGameController {
       const tags = [`B:${p1.maxBombs}`, `F:${p1.fireRange}`];
       if (p1.speedLevel > 0) tags.push(`SPD+${p1.speedLevel}`);
       if (p1.hasKick) tags.push('KICK');
-      if (p1.hasRemote) tags.push('REMOTE(E)');
+      if (p1.hasRemote) {
+        const armed = e.bombs.find((b) => b.ownerId === p1.id && b.isRemote);
+        tags.push(armed ? `REMOTE(E) ${Math.ceil(armed.timer)}s` : 'REMOTE(E)');
+      }
       if (p1.hasPierce) tags.push('PIERCE');
       if (p1.curse) tags.push(`<span class="curse-tag">☠ ${p1.curse} ${Math.ceil(p1.curseTimer)}s</span>`);
       this.bmStatsEl.innerHTML = tags.join(' &nbsp;·&nbsp; ');
