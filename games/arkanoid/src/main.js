@@ -373,6 +373,7 @@ function endArkanoidDemo() {
 
 if (IS_IDLE_DEMO) {
   audio.muted = true;
+  document.getElementById('touch-dock')?.style.setProperty('display', 'none');
   const startRound = 1 + Math.floor(Math.random() * Math.min(6, ROUNDS.length));
   game.startNewGame(startRound);
 
