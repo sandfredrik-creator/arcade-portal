@@ -67,7 +67,7 @@ export class ArkanoidGame {
 
   _createInitialState() {
     return {
-      phase: 'title', // 'title' | 'round_intro' | 'playing' | 'paused' | 'dying' | 'round_clear' | 'warping' | 'gameover'
+      phase: 'title', // 'title' | 'round_intro' | 'spawning' | 'playing' | 'paused' | 'dying' | 'round_clear' | 'warping' | 'gameover'
       time: 0,
       score: 0,
       highScore: this.highScore,
@@ -91,6 +91,10 @@ export class ArkanoidGame {
         recoil: 0,
         spawnTimer: 0,
         laserCooldown: 0,
+        entering: false,
+        enterTimer: 0,
+        enterDuration: 0,
+        enterStartX: 0,
       },
       balls: [],
       capsules: [],
@@ -100,6 +104,7 @@ export class ArkanoidGame {
       popups: [],
       hatchOpen: [0, 0],
       hatchTimer: [0, 0],
+      rightHatchOpen: 0,
       enemySpawnCooldown: 9.0,
       breakGateOpen: false,
       roundElapsed: 0,
@@ -131,6 +136,8 @@ export class ArkanoidGame {
     s.vaus.width = VAUS_BASE_W;
     s.vaus.targetWidth = VAUS_BASE_W;
     s.vaus.mode = 'N';
+    s.vaus.entering = false;
+    s.rightHatchOpen = 0;
     s.balls = [
       {
         x: PLAYFIELD_W * 0.5,
@@ -196,7 +203,7 @@ export class ArkanoidGame {
     s.comboCount = 0;
 
     this._loadRoundBricks(roundNum, true);
-    this._resetVausAndBall(true);
+    this._startVausHatchEntry(true, 1.05);
     this.audio.play('round_start', { gain: 0.72 });
     this._emitHud();
   }
@@ -285,6 +292,61 @@ export class ArkanoidGame {
     s.comboCount = 0;
   }
 
+  _startVausHatchEntry(keepPowerups = false, duration = 0.95) {
+    const s = this.state;
+    this._resetVausAndBall(keepPowerups);
+    const startX = PLAYFIELD_W + s.vaus.width * 0.5 + 0.55;
+    s.vaus.spawnTimer = 0;
+    s.vaus.x = startX;
+    s.vaus.prevX = startX;
+    s.vaus.vx = 0;
+    s.vaus.entering = true;
+    s.vaus.enterTimer = 0;
+    s.vaus.enterDuration = duration;
+    s.vaus.enterStartX = startX;
+    s.rightHatchOpen = 0;
+    this.pointerTargetX = null;
+
+    for (const b of s.balls) {
+      b.x = startX + (b.stuckOffset || 0);
+      b.prevX = b.x;
+    }
+  }
+
+  _updateVausHatchEntry(dt) {
+    const s = this.state;
+    const v = s.vaus;
+    v.enterTimer += dt;
+
+    const openDelay = 0.18;
+    const moveDur = Math.max(0.25, v.enterDuration - openDelay);
+    const u = Math.max(0, Math.min(1, (v.enterTimer - openDelay) / moveDur));
+    const ease = 1 - Math.pow(1 - u, 3);
+    const targetX = PLAYFIELD_W * 0.5;
+    const nextX = v.enterStartX + (targetX - v.enterStartX) * ease;
+    v.vx = (nextX - v.x) / Math.max(0.001, dt);
+    v.x = nextX;
+
+    // Keep right bulkhead hatch open until the Vaus fully clears the wall
+    const hatchTarget = (v.x + v.width * 0.5 > PLAYFIELD_W - 0.18) ? 1 : 0;
+    if (s.rightHatchOpen < hatchTarget) {
+      s.rightHatchOpen = Math.min(hatchTarget, s.rightHatchOpen + dt * 6.5);
+    } else if (s.rightHatchOpen > hatchTarget) {
+      s.rightHatchOpen = Math.max(hatchTarget, s.rightHatchOpen - dt * 4.2);
+    }
+
+    // Subtle cyan docking sparks as Vaus crosses the right-side hatch threshold
+    if (v.x + v.width * 0.5 > PLAYFIELD_W - 0.15 && v.x - v.width * 0.5 < PLAYFIELD_W && Math.random() < dt * 24) {
+      this._spawnSparks(PLAYFIELD_W - 0.04, VAUS_Y, 0.25, '#8ef6ff', 1);
+    }
+
+    if (u >= 1) {
+      v.x = targetX;
+      v.vx = 0;
+      v.entering = false;
+    }
+  }
+
   // Trigger launch (if ball is stuck) or fire lasers (if Laser mode)
   triggerAction() {
     this.audio.unlock();
@@ -339,11 +401,13 @@ export class ArkanoidGame {
   }
 
   setPointerTarget(worldX) {
+    if (this.state.vaus.entering) return;
     this.pointerTargetX = worldX;
   }
 
   movePaddleByDelta(worldDx) {
     const s = this.state;
+    if (s.vaus.entering) return;
     if (s.phase !== 'playing' && s.phase !== 'round_intro') return;
     const base = this.pointerTargetX !== null ? this.pointerTargetX : s.vaus.x;
     const half = s.vaus.width * 0.5;
@@ -399,10 +463,28 @@ export class ArkanoidGame {
     if (s.phase === 'paused' || s.phase === 'gameover') return;
 
     if (s.phase === 'round_intro') {
-      this._updateVausControl(clampedDt);
+      if (s.vaus.entering) {
+        this._updateVausHatchEntry(clampedDt);
+      } else {
+        this._updateVausControl(clampedDt);
+        if (s.rightHatchOpen > 0) {
+          s.rightHatchOpen = Math.max(0, s.rightHatchOpen - clampedDt * 4.2);
+        }
+      }
       this._syncStuckBalls(clampedDt, false);
       s.phaseTimer -= clampedDt;
-      if (s.phaseTimer <= 0) {
+      if (s.phaseTimer <= 0 && !s.vaus.entering) {
+        s.phase = 'playing';
+        this._emitHud();
+      }
+      return;
+    }
+
+    if (s.phase === 'spawning') {
+      this._updateVausHatchEntry(clampedDt);
+      this._syncStuckBalls(clampedDt, false);
+      this._updateEnemies(clampedDt);
+      if (!s.vaus.entering) {
         s.phase = 'playing';
         this._emitHud();
       }
@@ -420,8 +502,8 @@ export class ArkanoidGame {
         } else {
           s.capsules = [];
           s.lasers = [];
-          this._resetVausAndBall(false);
-          s.phase = 'playing';
+          this._startVausHatchEntry(false, 0.95);
+          s.phase = 'spawning';
           this._emitHud();
         }
       }
@@ -441,6 +523,9 @@ export class ArkanoidGame {
 
     // === PLAYING PHASE ===
     s.roundElapsed += clampedDt;
+    if (s.rightHatchOpen > 0) {
+      s.rightHatchOpen = Math.max(0, s.rightHatchOpen - clampedDt * 4.2);
+    }
     this._updateVausControl(clampedDt);
 
     // Check Break warp gate entry!
@@ -1160,6 +1245,7 @@ export class ArkanoidGame {
       // Vaus rams enemy -> destroys enemy for 100 pts (authentic Arkanoid: never hurts Vaus!)
       if (
         s.vausAlive &&
+        !s.vaus.entering &&
         Math.abs(e.y - VAUS_Y) <= VAUS_H * 0.5 + e.radius &&
         Math.abs(e.x - s.vaus.x) <= halfV + e.radius
       ) {

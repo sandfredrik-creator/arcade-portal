@@ -1,6 +1,6 @@
 // Shared Build Stamp (single source of truth for Portal & standalone games)
 
-export const BUILD_TIMESTAMP = '2026-12-23 15:34';
+export const BUILD_TIMESTAMP = '2026-12-23 15:46';
 
 export function mountBuildStamp() {
   try {
@@ -16,17 +16,17 @@ export function mountBuildStamp() {
   el.textContent = `BUILD ${BUILD_TIMESTAMP}`;
   el.style.cssText =
     'position:fixed;' +
-    'top:calc(10px + env(safe-area-inset-top, 0px));' +
-    'right:calc(14px + env(safe-area-inset-right, 0px));' +
-    'z-index:58;' +
+    'top:calc(12px + env(safe-area-inset-top, 0px));' +
+    'right:calc(16px + env(safe-area-inset-right, 0px));' +
+    'z-index:62;' +
     'pointer-events:none;' +
     'user-select:none;' +
     'font-family:ui-monospace,"Cascadia Mono","Consolas","Courier New",monospace;' +
-    'font-size:9px;' +
+    'font-size:10px;' +
     'font-weight:600;' +
     'letter-spacing:0.1em;' +
-    'color:rgba(185,205,235,0.38);' +
-    'text-shadow:0 1px 2px rgba(0,0,0,0.75);' +
+    'color:rgba(215,230,255,0.72);' +
+    'text-shadow:0 1px 3px rgba(0,0,0,0.9);' +
     'white-space:nowrap;';
   document.body.appendChild(el);
 }

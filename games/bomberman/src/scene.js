@@ -1243,7 +1243,12 @@ export class BombermanScene {
       vis.shadow.visible = !blinkHide;
 
       const stride = p.moving ? Math.sin(p.animTime * 16) : 0;
-      const winHop = (this.engine.state === BM_STATE.ROUND_OVER || this.engine.state === BM_STATE.STAGE_CLEAR)
+      const celebrating = (
+        this.engine.state === BM_STATE.ROUND_OVER ||
+        this.engine.state === BM_STATE.STAGE_CLEAR ||
+        this.engine.state === BM_STATE.MATCH_OVER
+      );
+      const winHop = celebrating
         ? Math.abs(Math.sin(this.time * 9)) * 0.42
         : 0;
       const bounce = p.moving ? Math.abs(Math.sin(p.animTime * 16)) * 0.08 : 0;
@@ -1252,9 +1257,11 @@ export class BombermanScene {
       vis.group.scale.setScalar(1);
       vis.shadow.position.set(p.x, 0.02, p.y);
 
-      // Smooth yaw toward facing direction
+      // Face the camera directly while celebrating so Bomberman's face is always visible
       let targetYaw = vis.yaw;
-      if (p.facing === BM_DIR.DOWN) targetYaw = 0;
+      if (celebrating) {
+        targetYaw = Math.atan2(this.camera.position.x - p.x, this.camera.position.z - p.y);
+      } else if (p.facing === BM_DIR.DOWN) targetYaw = 0;
       else if (p.facing === BM_DIR.RIGHT) targetYaw = Math.PI / 2;
       else if (p.facing === BM_DIR.UP) targetYaw = Math.PI;
       else if (p.facing === BM_DIR.LEFT) targetYaw = -Math.PI / 2;
@@ -1265,9 +1272,12 @@ export class BombermanScene {
       vis.yaw += diff * (1 - Math.exp(-26 * dt));
       vis.group.rotation.set(0, vis.yaw, 0);
 
-      // Swing arms & feet + bouncy antenna!
+      // Swing arms & feet + bouncy antenna (raise cheering arms during celebration hops!)
+      const armY = celebrating ? 0.44 + winHop * 0.72 : 0.38;
       vis.leftFoot.position.z = 0.04 + stride * 0.14;
       vis.rightFoot.position.z = 0.04 - stride * 0.14;
+      vis.leftArm.position.y = armY;
+      vis.rightArm.position.y = armY;
       vis.leftArm.position.z = 0.04 - stride * 0.12;
       vis.rightArm.position.z = 0.04 + stride * 0.12;
       vis.antennaBall.position.y = 1.28 + Math.sin(p.animTime * 12) * 0.03;

@@ -309,11 +309,26 @@ export class IsoRenderer {
     this._drawSideWalls(ctx, state);
 
     // 12. Energy Ball(s) & motion trails
-    this._drawBalls(ctx, state.balls, state.time, alpha);
+    const clipHatch = Boolean(state.vaus?.entering || state.phase === 'warping');
+    if (clipHatch) {
+      ctx.save();
+      this._clipInsideRightWall(ctx);
+      this._drawBalls(ctx, state.balls, state.time, alpha);
+      ctx.restore();
+    } else {
+      this._drawBalls(ctx, state.balls, state.time, alpha);
+    }
 
     // 13. The Vaus spacecraft
     if (state.vausAlive) {
-      this._drawVaus(ctx, state.vaus, state.time, alpha);
+      if (clipHatch) {
+        ctx.save();
+        this._clipInsideRightWall(ctx);
+        this._drawVaus(ctx, state.vaus, state.time, alpha);
+        ctx.restore();
+      } else {
+        this._drawVaus(ctx, state.vaus, state.time, alpha);
+      }
     }
 
     // 14. Crisp arcade particles & debris cubes
@@ -518,6 +533,16 @@ export class IsoRenderer {
       wg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = wg;
       ctx.fillRect(gPos.x - gPos.s * 3, gPos.y - gPos.s * 2, gPos.s * 3.5, gPos.s * 4);
+    } else if ((state.rightHatchOpen || 0) > 0.02) {
+      // Cool cyan docking-bay glow spilling onto lower-right floor when Vaus enters
+      const gPos = P.project(PLAYFIELD_W, VAUS_Y, 0);
+      const amt = state.rightHatchOpen;
+      const dg = ctx.createRadialGradient(gPos.x, gPos.y, 4, gPos.x, gPos.y, gPos.s * 2.4);
+      dg.addColorStop(0, `rgba(110, 238, 255, ${0.58 * amt})`);
+      dg.addColorStop(0.5, `rgba(40, 155, 255, ${0.22 * amt})`);
+      dg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = dg;
+      ctx.fillRect(gPos.x - gPos.s * 3, gPos.y - gPos.s * 2, gPos.s * 3.5, gPos.s * 4);
     }
 
     ctx.restore();
@@ -676,6 +701,19 @@ export class IsoRenderer {
     this._drawBox3D(ctx, x0, y0, x1, y1, 0, z1, cap);
   }
 
+  _clipInsideRightWall(ctx) {
+    const P = this.proj;
+    const pTop = P.project(PLAYFIELD_W + 0.08, -2.5, 0);
+    const pBot = P.project(PLAYFIELD_W + 0.08, PLAYFIELD_H + 2.5, 0);
+    ctx.beginPath();
+    ctx.moveTo(-400, -400);
+    ctx.lineTo(pTop.x, pTop.y);
+    ctx.lineTo(pBot.x, pBot.y);
+    ctx.lineTo(-400, this.height + 400);
+    ctx.closePath();
+    ctx.clip();
+  }
+
   _drawSideWalls(ctx, state) {
     const wallT = 0.52;
     const wallZ = 0.62;
@@ -724,7 +762,7 @@ export class IsoRenderer {
       }
       ctx.restore();
     } else {
-      // Sealed bulkhead hatch door on the right wall
+      // Animated bulkhead docking hatch door on the right wall
       const doorColors = {
         top: '#8798b2',
         topHi: '#c8d6eb',
@@ -732,7 +770,48 @@ export class IsoRenderer {
         side: '#323f54',
         rim: '#b6c9e6',
       };
-      this._drawBox3D(ctx, PLAYFIELD_W, gateTop, PLAYFIELD_W + wallT, gateBot, 0, wallZ * 0.92, doorColors, { noPip: true });
+      const open = state.rightHatchOpen || 0;
+      if (open > 0.01) {
+        const P = this.proj;
+        const c0 = P.project(PLAYFIELD_W, gateTop, 0);
+        const c1 = P.project(PLAYFIELD_W, gateBot, 0);
+        const c2 = P.project(PLAYFIELD_W, gateBot, wallZ * 0.92);
+        const c3 = P.project(PLAYFIELD_W, gateTop, wallZ * 0.92);
+        this._quad(ctx, c0, c1, c2, c3, '#040b1a', 'rgba(90, 220, 255, 0.55)', 1.2);
+
+        // Glowing cyan interior docking threshold strip
+        const gTop = P.project(PLAYFIELD_W + 0.02, gateTop + 0.08, 0.04);
+        const gBot = P.project(PLAYFIELD_W + 0.02, gateBot - 0.08, 0.04);
+        ctx.save();
+        ctx.shadowColor = '#3ee8ff';
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = `rgba(110, 240, 255, ${0.85 * open})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(gTop.x, gTop.y);
+        ctx.lineTo(gBot.x, gBot.y);
+        ctx.stroke();
+        ctx.restore();
+
+        // Sliding upper & lower bulkhead door halves
+        const halfSpan = (gateBot - gateTop) * 0.5;
+        const doorSpan = halfSpan * (1 - open);
+        if (doorSpan > 0.04) {
+          this._drawBox3D(ctx, PLAYFIELD_W, gateTop, PLAYFIELD_W + wallT, gateTop + doorSpan, 0, wallZ * 0.92, doorColors, { noPip: true });
+          this._drawBox3D(ctx, PLAYFIELD_W, gateBot - doorSpan, PLAYFIELD_W + wallT, gateBot, 0, wallZ * 0.92, doorColors, { noPip: true });
+        }
+      } else {
+        this._drawBox3D(ctx, PLAYFIELD_W, gateTop, PLAYFIELD_W + wallT, gateBot, 0, wallZ * 0.92, doorColors, { noPip: true });
+      }
+
+      // Status beacon lamp on upper hatch frame (flashes amber/cyan while open)
+      const lamp = this.proj.project(PLAYFIELD_W + wallT * 0.5, gateTop - 0.14, wallZ + 0.03);
+      ctx.fillStyle = open > 0.05
+        ? (Math.sin(state.time * 24) > 0 ? '#ff9a2e' : '#6bf7ff')
+        : '#24d4ff';
+      ctx.beginPath();
+      ctx.arc(lamp.x, lamp.y, Math.max(2, lamp.s * 0.085), 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Short bottom-right chrome wall cap below gate
@@ -816,6 +895,7 @@ export class IsoRenderer {
 
   _drawEntityShadows(ctx, state, alpha = 1) {
     const P = this.proj;
+    const clipHatch = Boolean(state.vaus?.entering || state.phase === 'warping');
 
     // Vaus floor shadow
     if (state.vausAlive) {
@@ -828,6 +908,7 @@ export class IsoRenderer {
       const rx = Math.hypot(r.x - l.x, r.y - l.y) * 0.52;
       const ry = Math.max(4, c.s * 0.22);
       ctx.save();
+      if (clipHatch) this._clipInsideRightWall(ctx);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
       ctx.beginPath();
       ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2);
@@ -842,6 +923,7 @@ export class IsoRenderer {
       const sp = P.project(bx, by, 0);
       const rad = Math.max(3, sp.s * BALL_RADIUS * 1.05);
       ctx.save();
+      if (clipHatch) this._clipInsideRightWall(ctx);
       const refl = ctx.createRadialGradient(sp.x, sp.y, 1, sp.x, sp.y, rad * 2.8);
       refl.addColorStop(0, 'rgba(130, 240, 255, 0.34)');
       refl.addColorStop(0.55, 'rgba(55, 195, 255, 0.12)');
@@ -1167,9 +1249,6 @@ export class IsoRenderer {
     const zCenter = 0.08 + rZ;
 
     ctx.save();
-    if (vaus.spawnTimer > 0) {
-      ctx.globalAlpha = Math.min(1, 1 - vaus.spawnTimer * 0.7) * (0.65 + 0.35 * Math.sin(time * 45));
-    }
 
     const capW = 0.38;
     const bodyLeft = vx - half + capW;
