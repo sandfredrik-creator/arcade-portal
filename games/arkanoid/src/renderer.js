@@ -309,7 +309,7 @@ export class IsoRenderer {
     this._drawSideWalls(ctx, state);
 
     // 12. Energy Ball(s) & motion trails
-    const clipHatch = Boolean(state.vaus?.entering || state.phase === 'warping');
+    const clipHatch = Boolean(state.vaus?.entering || state.vaus?.exiting || state.phase === 'round_clear' || state.phase === 'warping');
     if (clipHatch) {
       ctx.save();
       this._clipInsideRightWall(ctx);
@@ -895,7 +895,7 @@ export class IsoRenderer {
 
   _drawEntityShadows(ctx, state, alpha = 1) {
     const P = this.proj;
-    const clipHatch = Boolean(state.vaus?.entering || state.phase === 'warping');
+    const clipHatch = Boolean(state.vaus?.entering || state.vaus?.exiting || state.phase === 'round_clear' || state.phase === 'warping');
 
     // Vaus floor shadow
     if (state.vausAlive) {
@@ -1520,52 +1520,6 @@ export class IsoRenderer {
       ctx.beginPath();
       ctx.arc(bp.x - r * 0.3, bp.y - r * 0.3, Math.max(1.2, r * 0.22), 0, Math.PI * 2);
       ctx.fill();
-
-      // Holographic Aim Trajectory Laser Preview (reflects cleanly off left/right walls!)
-      if (ball.stuck) {
-        const totalLen = 3.4;
-        let dx = Math.cos(ball.aimAngle);
-        let dy = Math.sin(ball.aimAngle);
-        let curX = bx;
-        let curY = by;
-        let rem = totalLen;
-
-        ctx.shadowBlur = 0;
-        ctx.setLineDash([5, 5]);
-        ctx.lineDashOffset = -time * 32;
-        ctx.beginPath();
-        const startPt = P.project(curX, curY, BALL_Z);
-        ctx.moveTo(startPt.x, startPt.y);
-
-        for (let seg = 0; seg < 2 && rem > 0.05; seg++) {
-          let tHit = rem;
-          let bounce = false;
-          if (dx < -0.001) {
-            const tL = (BALL_RADIUS - curX) / dx;
-            if (tL > 0.02 && tL < tHit) { tHit = tL; bounce = true; }
-          } else if (dx > 0.001) {
-            const tR = (PLAYFIELD_W - BALL_RADIUS - curX) / dx;
-            if (tR > 0.02 && tR < tHit) { tHit = tR; bounce = true; }
-          }
-          curX += dx * tHit;
-          curY += dy * tHit;
-          const nextPt = P.project(curX, curY, BALL_Z);
-          ctx.lineTo(nextPt.x, nextPt.y);
-          rem -= tHit;
-          if (bounce) dx = -dx;
-        }
-        ctx.strokeStyle = 'rgba(110, 255, 225, 0.85)';
-        ctx.lineWidth = 1.9;
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Tiny glowing endpoint pip
-        const endPt = P.project(curX, curY, BALL_Z);
-        ctx.fillStyle = '#a8ffec';
-        ctx.beginPath();
-        ctx.arc(endPt.x, endPt.y, 3.0, 0, Math.PI * 2);
-        ctx.fill();
-      }
 
       ctx.restore();
     }

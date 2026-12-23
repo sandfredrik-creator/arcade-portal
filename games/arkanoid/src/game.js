@@ -95,6 +95,10 @@ export class ArkanoidGame {
         enterTimer: 0,
         enterDuration: 0,
         enterStartX: 0,
+        exiting: false,
+        exitTimer: 0,
+        exitDuration: 0,
+        exitStartX: 0,
       },
       balls: [],
       capsules: [],
@@ -137,6 +141,7 @@ export class ArkanoidGame {
     s.vaus.targetWidth = VAUS_BASE_W;
     s.vaus.mode = 'N';
     s.vaus.entering = false;
+    s.vaus.exiting = false;
     s.rightHatchOpen = 0;
     s.balls = [
       {
@@ -252,6 +257,7 @@ export class ArkanoidGame {
     s.vaus.recoil = 0;
     s.vaus.spawnTimer = 0.65;
     s.vaus.laserCooldown = 0;
+    s.vaus.exiting = false;
 
     if (!keepPowerups) {
       s.vaus.mode = 'N';
@@ -513,7 +519,34 @@ export class ArkanoidGame {
     }
 
     if (s.phase === 'round_clear' || s.phase === 'warping') {
-      if (s.phase === 'warping') {
+      if (s.phase === 'round_clear') {
+        const v = s.vaus;
+        if (v.exiting) {
+          v.exitTimer += clampedDt;
+          const openDelay = 0.28;
+          const exitEndX = PLAYFIELD_W + v.width * 0.5 + 0.65;
+          const u = Math.max(0, Math.min(1, (v.exitTimer - openDelay) / Math.max(0.25, v.exitDuration)));
+          const ease = u * u * (3 - 2 * u);
+          const nextX = v.exitStartX + (exitEndX - v.exitStartX) * ease;
+          v.vx = (nextX - v.x) / Math.max(0.001, clampedDt);
+          v.x = nextX;
+
+          const hatchTarget = (v.x - v.width * 0.5 > PLAYFIELD_W + 0.12) ? 0 : 1;
+          if (s.rightHatchOpen < hatchTarget) {
+            s.rightHatchOpen = Math.min(hatchTarget, s.rightHatchOpen + clampedDt * 6.5);
+          } else if (s.rightHatchOpen > hatchTarget) {
+            s.rightHatchOpen = Math.max(hatchTarget, s.rightHatchOpen - clampedDt * 4.2);
+          }
+
+          if (v.x + v.width * 0.5 > PLAYFIELD_W - 0.15 && v.x - v.width * 0.5 < PLAYFIELD_W && Math.random() < clampedDt * 24) {
+            this._spawnSparks(PLAYFIELD_W - 0.04, VAUS_Y, 0.25, '#8ef6ff', 1);
+          }
+
+          if (u >= 1) {
+            v.vx = 0;
+          }
+        }
+      } else if (s.phase === 'warping') {
         s.vaus.x += 5.5 * clampedDt;
       }
       s.phaseTimer -= clampedDt;
@@ -550,11 +583,17 @@ export class ArkanoidGame {
     // Check round clear!
     if (s.breakableRemaining <= 0 && s.phase === 'playing') {
       s.phase = 'round_clear';
-      s.phaseTimer = 2.05;
       s.balls = [];
       s.capsules = [];
       s.lasers = [];
       s.enemies = [];
+      const exitEndX = PLAYFIELD_W + s.vaus.width * 0.5 + 0.65;
+      const dist = Math.max(1.5, exitEndX - s.vaus.x);
+      s.vaus.exiting = true;
+      s.vaus.exitTimer = 0;
+      s.vaus.exitStartX = s.vaus.x;
+      s.vaus.exitDuration = Math.max(1.45, Math.min(2.45, dist / 3.8));
+      s.phaseTimer = 0.28 + s.vaus.exitDuration + 0.45;
       this.audio.play('round_clear', { gain: 0.8 });
       this._emitHud();
     }
