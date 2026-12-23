@@ -58,6 +58,9 @@ try {
 
     $safePath = $reqPath -replace '/', [System.IO.Path]::DirectorySeparatorChar
     $fullPath = [System.IO.Path]::GetFullPath((Join-Path $Root $safePath))
+    if (Test-Path $fullPath -PathType Container) {
+      $fullPath = Join-Path $fullPath "index.html"
+    }
 
     if (-not $fullPath.StartsWith($Root, [System.StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path $fullPath -PathType Leaf)) {
       $ctx.Response.StatusCode = 404
@@ -67,13 +70,18 @@ try {
       continue
     }
 
-    $ext = [System.IO.Path]::GetExtension($fullPath).ToLowerInvariant()
-    $ctx.Response.ContentType = if ($MimeTypes.ContainsKey($ext)) { $MimeTypes[$ext] } else { "application/octet-stream" }
-    $ctx.Response.Headers.Add("Cache-Control", "no-cache")
-    $bytes = [System.IO.File]::ReadAllBytes($fullPath)
-    $ctx.Response.ContentLength64 = $bytes.Length
-    $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
-    $ctx.Response.Close()
+    try {
+      $ext = [System.IO.Path]::GetExtension($fullPath).ToLowerInvariant()
+      $ctx.Response.ContentType = if ($MimeTypes.ContainsKey($ext)) { $MimeTypes[$ext] } else { "application/octet-stream" }
+      $ctx.Response.Headers.Add("Cache-Control", "no-cache")
+      $bytes = [System.IO.File]::ReadAllBytes($fullPath)
+      $ctx.Response.ContentLength64 = $bytes.Length
+      $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+    } catch {
+      # Client aborted/disconnected mid-transfer (e.g. rapid iframe navigation)
+    } finally {
+      try { $ctx.Response.Close() } catch {}
+    }
   }
 } finally {
   $Listener.Stop()

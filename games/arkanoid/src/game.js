@@ -787,6 +787,20 @@ export class ArkanoidGame {
       def.silver
     );
 
+    // Brick Streak Combo Bonus Callouts!
+    const streakMilestones = {
+      5: { bonus: 250, label: 'STREAK ×5! +250', color: '#66ff9e' },
+      10: { bonus: 500, label: 'ON FIRE ×10! +500', color: '#ffe229' },
+      15: { bonus: 750, label: 'MEGA ×15! +750', color: '#3ee8ff' },
+      20: { bonus: 1000, label: 'GODLIKE ×20! +1000', color: '#ff8cff' },
+    };
+    const ms = streakMilestones[s.comboCount];
+    if (ms && s.phase === 'playing') {
+      this._addScore(ms.bonus);
+      this._spawnSparks(brick.x + BRICK_W * 0.5, brick.y + BRICK_H * 0.5, BRICK_Z + 0.2, ms.color, 12);
+      this._spawnPopup(brick.x + BRICK_W * 0.5, brick.y + BRICK_H * 0.5 - 0.55, BRICK_Z + 0.45, ms.label, ms.color, true);
+    }
+
     // Authentic 1986 capsule drop logic: ONLY colored bricks can drop power-ups!
     if (def.droppable) {
       this._maybeSpawnCapsule(brick.x + BRICK_W * 0.5, brick.y + BRICK_H * 0.5);

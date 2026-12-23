@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#040712" />
+  <title>PAC-MAN — ISO ARCADE 3D</title>
+  <link rel="stylesheet" href="../../shared/styles/cabinet-game.css" />
+</head>
+<body data-game="pacman" class="crt-on">
+  <div id="app">
+    <div id="canvas-container" aria-label="Pac-Man 3D Canvas"></div>
+    <div class="cabinet-crt-overlay" aria-hidden="true"></div>
+    <div class="cabinet-bezel-frame" aria-hidden="true"></div>
+
+    <header id="hud-top">
+      <div class="arcade-hud-center">
+        <div class="arcade-row-scores">
+          <div class="arcade-col">
+            <span class="arcade-label red">1UP</span>
+            <span id="hud-score" class="arcade-value">000000</span>
+          </div>
+          <div class="arcade-col">
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <span id="hud-highscore" class="arcade-value gold">000000</span>
+          </div>
+          <div class="arcade-col">
+            <span id="hud-level-label" class="arcade-label cyan">STAGE</span>
+            <span id="hud-level" class="arcade-value">01</span>
+          </div>
+        </div>
+        <div class="arcade-row-meta">
+          <div id="hud-lives" class="lives-strip" aria-label="Lives"></div>
+          <div id="hud-fruits" class="fruits-strip" aria-label="Stage fruit"></div>
+        </div>
+        <div id="fright-bar-wrap" class="fright-bar-wrap hidden" aria-label="Power pellet timer">
+          <div class="fright-track">
+            <div id="fright-bar-fill" class="fright-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="hud-controls" aria-label="Cabinet controls">
+        <button id="btn-arcade-menu" class="util-btn menu-link" type="button" title="Arcade Menu">MENU</button>
+        <span id="gamepad-badge" class="util-tag hidden">PAD</span>
+        <button id="btn-theme" class="util-btn" type="button" title="Cycle world theme (T)">AUTO</button>
+        <button id="btn-camera" class="util-btn" type="button" title="Cycle camera (C)">FOLLOW</button>
+        <button id="btn-crt" class="util-btn" type="button" title="Toggle CRT scanlines (G)">CRT</button>
+        <button id="btn-stick" class="util-btn" type="button" title="Toggle joystick (J)">STICK</button>
+        <button id="btn-mute" class="util-btn" type="button" title="Toggle SFX (N)">SFX</button>
+        <button id="btn-pause" class="util-btn" type="button" title="Pause (P)">PAUSE</button>
+      </nav>
+    </header>
+
+    <div id="center-banner" class="center-banner hidden" role="status" aria-live="polite">READY!</div>
+
+    <aside id="minimap-panel" aria-label="Maze Mini-Map">
+      <canvas id="minimap-canvas"></canvas>
+    </aside>
+
+    <div id="virtual-joystick" class="virtual-joystick hidden" aria-label="Virtual Arcade Joystick">
+      <div class="joy-arrows" aria-hidden="true">
+        <span class="arrow up">▲</span>
+        <span class="arrow down">▼</span>
+        <span class="arrow left">◀</span>
+        <span class="arrow right">▶</span>
+      </div>
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+
+    <button id="btn-jump-touch" class="jump-touch-btn hidden" type="button" aria-label="Jump">JUMP</button>
+
+    <section id="overlay-title" class="attract-overlay hidden">
+      <div class="attract-top">
+        <h1 id="attract-title" class="attract-title">PAC-MAN</h1>
+      </div>
+      <div class="attract-bottom">
+        <button id="btn-play" class="attract-prompt" type="button">PRESS START</button>
+        <p id="attract-hints" class="attract-hints"></p>
+      </div>
+    </section>
+
+    <section id="overlay-pause" class="overlay hidden">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading">PAUSED</h2>
+        <div class="arcade-actions">
+          <button id="btn-resume" class="arcade-btn primary" type="button">RESUME</button>
+          <button id="btn-pause-restart" class="arcade-btn" type="button">RESTART</button>
+          <button id="btn-pause-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay-gameover" class="overlay hidden">
+      <div class="arcade-screen">
+        <h2 id="gameover-heading" class="arcade-heading danger">GAME OVER</h2>
+        <div class="arcade-final-scores">
+          <div>
+            <span class="arcade-label">SCORE</span>
+            <strong id="final-score" class="arcade-value big">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <strong id="final-highscore" class="arcade-value big gold">000000</strong>
+          </div>
+        </div>
+        <div class="arcade-actions">
+          <button id="btn-restart" class="arcade-btn primary" type="button">PLAY AGAIN</button>
+          <button id="btn-gameover-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

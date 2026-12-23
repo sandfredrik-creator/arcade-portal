@@ -23,6 +23,9 @@ export class IsoProjection {
     this.camDist = 25.5;
     this.centerX = PLAYFIELD_W * 0.5;
     this.centerY = PLAYFIELD_H * 0.52;
+    this.padTop = 92;
+    this.padBottom = 42;
+    this.padSide = 18;
   }
 
   setMode(mode) {
@@ -43,7 +46,7 @@ export class IsoProjection {
     } else {
       this.yaw = this.targetYaw;
     }
-    this.fit(this.width, this.height);
+    this.fit(this.width, this.height, this.padTop, this.padBottom, this.padSide);
   }
 
   // Project raw unscaled camera-space coordinates (before viewport fitting)
@@ -78,9 +81,12 @@ export class IsoProjection {
   }
 
   // Fit the entire 3D arena (including chrome pipe walls & vertical height) cleanly into viewport
-  fit(canvasW, canvasH, padTop = 18, padBottom = 18, padSide = 16) {
+  fit(canvasW, canvasH, padTop = this.padTop, padBottom = this.padBottom, padSide = this.padSide) {
     this.width = canvasW;
     this.height = canvasH;
+    this.padTop = padTop;
+    this.padBottom = padBottom;
+    this.padSide = padSide;
 
     // Sample all 8 bounding corners of the arena with wall margins
     const wallMargin = 0.62;

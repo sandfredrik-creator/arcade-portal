@@ -1,0 +1,81 @@
+[
+  {
+    "id": "pacman",
+    "num": "01",
+    "name": "PAC-MAN",
+    "title": "PAC-MAN",
+    "tileClass": "tile-pac",
+    "nameClass": "yellow",
+    "url": "games/pacman/index.html",
+    "hiScoreKey": "iso_pacman_3d_highscore_v1",
+    "defaultHiScore": 0,
+    "controls": "ARROWS / WASD MOVE · SPACE JUMP · C CAMERA · T THEME · G CRT",
+    "hasModeSelector": false
+  },
+  {
+    "id": "bomberman",
+    "num": "02",
+    "name": "BOMBERMAN",
+    "title": "BOMBERMAN",
+    "tileClass": "tile-bm",
+    "nameClass": "orange",
+    "url": "games/bomberman/index.html",
+    "hiScoreKey": "iso_bomberman_3d_highscore_v1",
+    "defaultHiScore": 0,
+    "controls": "ARROWS / WASD MOVE · SPACE BOMB · E DETONATE · C CAMERA · T THEME",
+    "hasModeSelector": true,
+    "modes": ["0", "1", "2", "3", "multi"]
+  },
+  {
+    "id": "arkanoid",
+    "num": "03",
+    "name": "ARKANOID",
+    "title": "Isometric Arkanoid",
+    "tileClass": "tile-ark",
+    "nameClass": "cyan",
+    "url": "games/arkanoid/index.html",
+    "hiScoreKey": "iso_arkanoid_hiscore",
+    "defaultHiScore": 50000,
+    "controls": "MOUSE / ARROWS STEER · CLICK / SPACE LAUNCH · V VIEW · G CRT",
+    "hasModeSelector": false
+  },
+  {
+    "id": "asteroids",
+    "num": "04",
+    "name": "ASTEROIDS",
+    "title": "ASTEROIDS",
+    "tileClass": "tile-ast",
+    "nameClass": "magenta",
+    "url": "games/asteroids/index.html",
+    "hiScoreKey": "iso_asteroids_3d_highscore_v1",
+    "defaultHiScore": 0,
+    "controls": "LEFT/RIGHT ROTATE · UP THRUST · SPACE FIRE · DOWN HYPERSPACE · C CAMERA",
+    "hasModeSelector": false
+  },
+  {
+    "id": "uridium",
+    "num": "05",
+    "name": "URIDIUM",
+    "title": "URIDIUM",
+    "tileClass": "tile-uri",
+    "nameClass": "chrome",
+    "url": "games/uridium/index.html",
+    "hiScoreKey": "iso_uridium_hiscore_v1",
+    "defaultHiScore": 0,
+    "controls": "ARROWS / WASD FLY · SPACE FIRE · REVERSE TO BACKLOOP · J STICK · G CRT",
+    "hasModeSelector": false
+  },
+  {
+    "id": "defender",
+    "num": "06",
+    "name": "DEFENDER",
+    "title": "DEFENDER",
+    "tileClass": "tile-def",
+    "nameClass": "amber",
+    "url": "games/defender/index.html",
+    "hiScoreKey": "iso_defender_hiscore_v1",
+    "defaultHiScore": 0,
+    "controls": "ARROWS / WASD THRUST/TURN · SPACE FIRE · X SMART BOMB · H HYPERSPACE",
+    "hasModeSelector": false
+  }
+]

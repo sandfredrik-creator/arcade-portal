@@ -58,7 +58,10 @@ export class IsoRenderer {
     this.height = Math.max(100, Math.floor(cssH));
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
-    this.proj.fit(this.width, this.height, 14, 14, 12);
+    // Reserve clean headroom for centered top arcade HUD and bottom cabinet service strip
+    const topPad = this.height < 560 ? 74 : 96;
+    const botPad = 44;
+    this.proj.fit(this.width, this.height, topPad, botPad, 20);
   }
 
   // Helper to fill a projected quad from 4 world-space points
@@ -326,9 +329,9 @@ export class IsoRenderer {
       this._drawClearBanner(ctx, state);
     }
 
-    // Optional subtle CRT arcade scanline polish
+    // Subtle standalone CRT arcade scanline + vignette polish
     if (this.crtEnabled) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
       for (let y = 0; y < this.height; y += 3) {
         ctx.fillRect(0, y, this.width, 1);
       }
@@ -470,6 +473,18 @@ export class IsoRenderer {
     ctx.strokeStyle = 'rgba(90, 210, 255, 0.22)';
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    // Subtle metallic brushed horizontal grain lines across arena floor
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.028)';
+    ctx.lineWidth = 1;
+    for (let gy = 0.4; gy < PLAYFIELD_H; gy += 0.45) {
+      const a = P.project(0, gy, 0);
+      const b = P.project(PLAYFIELD_W, gy, 0);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
 
     // Subtle specular overhead spotlight sheen across the center of the arena
     const spot = ctx.createRadialGradient(
@@ -820,18 +835,27 @@ export class IsoRenderer {
       ctx.restore();
     }
 
-    // Ball floor shadows + crisp cyan exact-position reticle ring (makes isometric aiming 100% accurate!)
+    // Ball floor shadows + dynamic cyan-white floor reflection glow + exact-position reticle ring!
     for (const ball of state.balls) {
       const bx = ball.prevX !== undefined ? ball.prevX + (ball.x - ball.prevX) * alpha : ball.x;
       const by = ball.prevY !== undefined ? ball.prevY + (ball.y - ball.prevY) * alpha : ball.y;
       const sp = P.project(bx, by, 0);
       const rad = Math.max(3, sp.s * BALL_RADIUS * 1.05);
       ctx.save();
+      const refl = ctx.createRadialGradient(sp.x, sp.y, 1, sp.x, sp.y, rad * 2.8);
+      refl.addColorStop(0, 'rgba(130, 240, 255, 0.34)');
+      refl.addColorStop(0.55, 'rgba(55, 195, 255, 0.12)');
+      refl.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = refl;
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y, rad * 2.8, rad * 1.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
       ctx.beginPath();
       ctx.ellipse(sp.x, sp.y, rad * 1.1, rad * 0.65, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(80, 235, 255, 0.48)';
+      ctx.strokeStyle = 'rgba(80, 235, 255, 0.58)';
       ctx.lineWidth = 1.2;
       ctx.stroke();
       ctx.restore();
@@ -860,34 +884,309 @@ export class IsoRenderer {
     }
   }
 
+  _sampleCylinderRing(x, yC, zC, rY, rZ, segments = 24) {
+    const P = this.proj;
+    const pts = [];
+    for (let i = 0; i < segments; i++) {
+      const th = (i / segments) * Math.PI * 2;
+      const p = P.project(x, yC + Math.cos(th) * rY, zC + Math.sin(th) * rZ);
+      pts.push({ x: p.x, y: p.y, th });
+    }
+    return pts;
+  }
+
+  _drawEllipsePoints(ctx, pts) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.closePath();
+  }
+
+  _drawProjectedCylinder(ctx, xL, xR, yC, zC, rY, rZ, stops, opts = {}) {
+    const P = this.proj;
+    const N = opts.segments || 24;
+    const cL = P.project(xL, yC, zC);
+    const cR = P.project(xR, yC, zC);
+    const ringL = this._sampleCylinderRing(xL, yC, zC, rY, rZ, N);
+    const ringR = this._sampleCylinderRing(xR, yC, zC, rY, rZ, N);
+
+    // Axis unit vector (L -> R) and screen-up normal n
+    const adx = cR.x - cL.x;
+    const ady = cR.y - cL.y;
+    const alen = Math.hypot(adx, ady) || 1;
+    const ux = adx / alen;
+    const uy = ady / alen;
+    let nx = -uy;
+    let ny = ux;
+    if (ny > 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+
+    // Find silhouette extremes (top/bottom) along screen-up normal on both end rings
+    const midX = (cL.x + cR.x) * 0.5;
+    const midY = (cL.y + cR.y) * 0.5;
+    const findExtremes = (ring, cx, cy) => {
+      let topIdx = 0;
+      let botIdx = 0;
+      let maxD = -Infinity;
+      let minD = Infinity;
+      for (let i = 0; i < ring.length; i++) {
+        const d = (ring[i].x - cx) * nx + (ring[i].y - cy) * ny;
+        if (d > maxD) { maxD = d; topIdx = i; }
+        if (d < minD) { minD = d; botIdx = i; }
+      }
+      return { topIdx, botIdx, maxD, minD };
+    };
+    const extL = findExtremes(ringL, cL.x, cL.y);
+    const extR = findExtremes(ringR, cR.x, cR.y);
+    const gMin = Math.min(extL.minD, extR.minD);
+    const gMax = Math.max(extL.maxD, extR.maxD);
+
+    // Trace outer cylinder barrel silhouette (both end ellipses filled cleanly)
+    const barrelGrad = ctx.createLinearGradient(
+      midX + nx * gMin,
+      midY + ny * gMin,
+      midX + nx * gMax,
+      midY + ny * gMax
+    );
+    for (const [offset, color] of stops) {
+      barrelGrad.addColorStop(offset, color);
+    }
+
+    // Far end ellipse (always safe behind body fill)
+    const camX = P.getCameraWorldX();
+    const farRing = Math.abs(xL - camX) >= Math.abs(xR - camX) ? ringL : ringR;
+    const nearRing = farRing === ringL ? ringR : ringL;
+    const nearCenter = farRing === ringL ? cR : cL;
+
+    this._drawEllipsePoints(ctx, farRing);
+    ctx.fillStyle = barrelGrad;
+    ctx.fill();
+
+    // Tangent-bounded barrel quad + rounded arc caps
+    const lt = ringL[extL.topIdx];
+    const lb = ringL[extL.botIdx];
+    const rt = ringR[extR.topIdx];
+    const rb = ringR[extR.botIdx];
+
+    ctx.beginPath();
+    ctx.moveTo(lt.x, lt.y);
+    ctx.lineTo(rt.x, rt.y);
+    ctx.lineTo(rb.x, rb.y);
+    ctx.lineTo(lb.x, lb.y);
+    ctx.closePath();
+    ctx.fillStyle = barrelGrad;
+    ctx.fill();
+
+    // Subtle crisp edge highlights along upper crest and lower rim of barrel
+    if (!opts.noRim) {
+      ctx.beginPath();
+      ctx.moveTo(lt.x, lt.y);
+      ctx.lineTo(rt.x, rt.y);
+      ctx.strokeStyle = opts.topRim || 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(lb.x, lb.y);
+      ctx.lineTo(rb.x, rb.y);
+      ctx.strokeStyle = opts.botRim || 'rgba(10, 18, 34, 0.78)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+
+    // Curved specular sheen strip along upper front of the tube
+    if (opts.specular) {
+      const sL = P.project(xL + 0.03, yC + rY * 0.14, zC + rZ * 0.78);
+      const sR = P.project(xR - 0.03, yC + rY * 0.14, zC + rZ * 0.78);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(sL.x, sL.y);
+      ctx.lineTo(sR.x, sR.y);
+      ctx.strokeStyle = opts.specular;
+      ctx.lineWidth = Math.max(1.5, ((cL.s + cR.s) * 0.5) * rZ * 0.34);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Optional curved collar seam rings wrapping across the visible front-top arc
+    if (opts.collars && opts.collars.length > 0) {
+      for (const col of opts.collars) {
+        const cx = xL + (xR - xL) * col.t;
+        const cPts = this._sampleCylinderRing(cx, yC, zC, rY * 1.015, rZ * 1.015, N);
+        ctx.save();
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i <= N; i++) {
+          const p = cPts[i % N];
+          // Front-facing upper arc (positive Y toward viewer OR upper Z facing camera)
+          const isFront = Math.sin(p.th) >= -0.35 || Math.cos(p.th) >= -0.15;
+          if (isFront) {
+            if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+            else ctx.lineTo(p.x, p.y);
+          } else {
+            started = false;
+          }
+        }
+        ctx.strokeStyle = col.color || 'rgba(18, 28, 48, 0.72)';
+        ctx.lineWidth = col.width || 2.0;
+        ctx.stroke();
+        if (col.glow) {
+          ctx.strokeStyle = col.glow;
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Near end ellipse cap
+    if (opts.drawNearCap !== false) {
+      this._drawEllipsePoints(ctx, nearRing);
+      if (opts.capFill) {
+        const cg = ctx.createRadialGradient(
+          nearCenter.x - 2,
+          nearCenter.y - 3,
+          1,
+          nearCenter.x,
+          nearCenter.y,
+          Math.max(4, Math.abs(gMax - gMin) * 0.65)
+        );
+        cg.addColorStop(0, opts.capHi || '#ffffff');
+        cg.addColorStop(0.55, opts.capFill);
+        cg.addColorStop(1, opts.capDark || '#1b2436');
+        ctx.fillStyle = cg;
+      } else {
+        ctx.fillStyle = barrelGrad;
+      }
+      ctx.fill();
+      ctx.strokeStyle = opts.capRim || 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+
+    return { cL, cR, ux, uy, nx, ny, gMin, gMax };
+  }
+
+  _drawHemisphereCap(ctx, xBase, xTip, yC, zC, rY, rZ, palette) {
+    const P = this.proj;
+    const N = 22;
+    const baseRing = this._sampleCylinderRing(xBase, yC, zC, rY, rZ, N);
+    const tipP = P.project(xTip, yC, zC);
+    const baseP = P.project(xBase, yC, zC);
+
+    // Direction toward outer tip in screen space
+    const dx = tipP.x - baseP.x;
+    const dy = tipP.y - baseP.y;
+    const rad = Math.hypot(dx, dy) || 1;
+    let nx = -dy / rad;
+    let ny = dx / rad;
+    if (ny > 0) { nx = -nx; ny = -ny; }
+
+    // Smooth dome envelope using layered offset rings tapering to hemisphere tip
+    const rings = [0, 0.34, 0.64, 0.86];
+    const grad = ctx.createRadialGradient(
+      baseP.x + dx * 0.35 + nx * (rZ * baseP.s * 0.42),
+      baseP.y + dy * 0.35 + ny * (rZ * baseP.s * 0.42),
+      1,
+      baseP.x + dx * 0.38,
+      baseP.y + dy * 0.38,
+      Math.max(6, Math.hypot(dx, rZ * baseP.s * 1.15))
+    );
+    grad.addColorStop(0, palette.hi);
+    grad.addColorStop(0.28, palette.bright);
+    grad.addColorStop(0.65, palette.mid);
+    grad.addColorStop(1, palette.dark);
+
+    // Draw convex rounded end-cap silhouette by unioning tapered rings
+    for (let s = 0; s < rings.length - 1; s++) {
+      const t0 = rings[s];
+      const t1 = rings[s + 1];
+      const sc0 = Math.sqrt(Math.max(0.01, 1 - t0 * t0));
+      const sc1 = Math.sqrt(Math.max(0.01, 1 - t1 * t1));
+      const x0 = xBase + (xTip - xBase) * t0;
+      const x1 = xBase + (xTip - xBase) * t1;
+      const r0 = this._sampleCylinderRing(x0, yC, zC, rY * sc0, rZ * sc0, N);
+      const r1 = this._sampleCylinderRing(x1, yC, zC, rY * sc1, rZ * sc1, N);
+
+      const c0 = P.project(x0, yC, zC);
+      const c1 = P.project(x1, yC, zC);
+      let top0 = 0, bot0 = 0, max0 = -Infinity, min0 = Infinity;
+      let top1 = 0, bot1 = 0, max1 = -Infinity, min1 = Infinity;
+      for (let i = 0; i < N; i++) {
+        const d0 = (r0[i].x - c0.x) * nx + (r0[i].y - c0.y) * ny;
+        if (d0 > max0) { max0 = d0; top0 = i; }
+        if (d0 < min0) { min0 = d0; bot0 = i; }
+        const d1 = (r1[i].x - c1.x) * nx + (r1[i].y - c1.y) * ny;
+        if (d1 > max1) { max1 = d1; top1 = i; }
+        if (d1 < min1) { min1 = d1; bot1 = i; }
+      }
+      ctx.beginPath();
+      ctx.moveTo(r0[top0].x, r0[top0].y);
+      ctx.lineTo(r1[top1].x, r1[top1].y);
+      ctx.lineTo(r1[bot1].x, r1[bot1].y);
+      ctx.lineTo(r0[bot0].x, r0[bot0].y);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      this._drawEllipsePoints(ctx, r1);
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    // Metallic joint seam ring where dome meets chrome cylinder
+    this._drawEllipsePoints(ctx, baseRing);
+    ctx.strokeStyle = palette.collar || 'rgba(18, 24, 38, 0.72)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Crisp dome specular highlight dot on upper front
+    const hl = P.project(
+      xBase + (xTip - xBase) * 0.42,
+      yC + rY * 0.14,
+      zC + rZ * 0.62
+    );
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.beginPath();
+    ctx.ellipse(hl.x, hl.y, Math.max(2.2, hl.s * 0.11), Math.max(1.3, hl.s * 0.055), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   _drawVaus(ctx, vaus, time, alpha = 1) {
     const P = this.proj;
     const vx = vaus.prevX !== undefined ? vaus.prevX + (vaus.x - vaus.prevX) * alpha : vaus.x;
     const half = vaus.width * 0.5;
     const yCenter = VAUS_Y + (vaus.recoil || 0) * 0.16;
-    const y0 = yCenter - VAUS_H * 0.5;
-    const y1 = yCenter + VAUS_H * 0.5;
-    const z0 = 0.08;
-    const z1 = VAUS_Z;
+    const rY = VAUS_H * 0.54;
+    const rZ = (VAUS_Z - 0.05) * 0.54;
+    const zCenter = 0.08 + rZ;
 
     ctx.save();
     if (vaus.spawnTimer > 0) {
       ctx.globalAlpha = Math.min(1, 1 - vaus.spawnTimer * 0.7) * (0.65 + 0.35 * Math.sin(time * 45));
     }
 
-    // End-cap width
-    const capW = 0.34;
+    const capW = 0.38;
     const bodyLeft = vx - half + capW;
     const bodyRight = vx + half - capW;
 
-    // Thruster aft glow beneath the Vaus
-    const aftL = P.project(vx - half * 0.62, y1 + 0.14, z0 + 0.08);
-    const aftR = P.project(vx + half * 0.62, y1 + 0.14, z0 + 0.08);
-    const glowR = Math.max(6, aftL.s * 0.28);
+    // Thruster aft glow + reactive plasma exhaust beneath the cylindrical hull
+    const speedBoost = Math.min(1.0, Math.abs(vaus.vx || 0) / 14);
+    const flicker = 0.85 + 0.15 * Math.sin(time * 36);
+    const aftL = P.project(vx - half * 0.62, yCenter + rY + 0.14 + speedBoost * 0.08, zCenter * 0.72);
+    const aftR = P.project(vx + half * 0.62, yCenter + rY + 0.14 + speedBoost * 0.08, zCenter * 0.72);
+    const glowR = Math.max(6, aftL.s * (0.28 + speedBoost * 0.14) * flicker);
+    const thrusterHue = vaus.mode === 'L' ? '255, 95, 110' : '110, 238, 255';
     for (const pt of [aftL, aftR]) {
       const tg = ctx.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, glowR);
-      tg.addColorStop(0, 'rgba(120, 240, 255, 0.85)');
-      tg.addColorStop(0.5, 'rgba(30, 140, 255, 0.35)');
+      tg.addColorStop(0, `rgba(255, 255, 255, ${0.9 * flicker})`);
+      tg.addColorStop(0.35, `rgba(${thrusterHue}, ${0.78 * flicker})`);
+      tg.addColorStop(0.7, `rgba(30, 140, 255, ${0.28 + speedBoost * 0.2})`);
       tg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = tg;
       ctx.beginPath();
@@ -895,58 +1194,67 @@ export class IsoRenderer {
       ctx.fill();
     }
 
-    // Left & Right iconic crimson/orange rounded bumper end-caps (or Laser red/silver!)
-    const capColors = vaus.mode === 'L'
+    // Metallic cylindrical shading stops (deep belly shadow -> bright chrome -> specular crest -> cool rear curve)
+    const hullStops = vaus.mode === 'L'
+      ? [
+          [0.00, '#364359'],
+          [0.18, '#667a99'],
+          [0.44, '#c8d6eb'],
+          [0.68, '#ffffff'],
+          [0.84, '#dce8f8'],
+          [1.00, '#5a6b87'],
+        ]
+      : [
+          [0.00, '#2a364d'],
+          [0.18, '#586c8c'],
+          [0.44, '#b8c8e0'],
+          [0.68, '#f8fbff'],
+          [0.84, '#cfe0f5'],
+          [1.00, '#4c5e7a'],
+        ];
+
+    const domePalette = vaus.mode === 'L'
       ? {
-          top: '#ff3448',
-          topHi: '#ffb0b8',
-          front: '#b51022',
-          side: '#750612',
-          rim: '#ff8a96',
+          hi: '#ffe0e4',
+          bright: '#ff5266',
+          mid: '#c91228',
+          dark: '#5e0510',
+          collar: 'rgba(60, 8, 16, 0.85)',
         }
       : {
-          top: '#ff5d26',
-          topHi: '#ffc796',
-          front: '#c2290a',
-          side: '#7d1504',
-          rim: '#ffaa78',
+          hi: '#ffe5c4',
+          bright: '#ff7034',
+          mid: '#c92c0a',
+          dark: '#631103',
+          collar: 'rgba(56, 14, 6, 0.85)',
         };
 
-    // Main gleaming metallic fuselage
-    const hullColors = vaus.mode === 'L'
-      ? {
-          top: '#dce6f5',
-          topHi: '#ffffff',
-          front: '#8b9db8',
-          side: '#596a85',
-          rim: '#ffffff',
-        }
-      : {
-          top: '#cdd9eb',
-          topHi: '#ffffff',
-          front: '#7b8da8',
-          side: '#4b5a73',
-          rim: '#f0f7ff',
-        };
-
-    // Draw left cap, center chrome body, right cap in proper 3D order relative to camera X
+    // Draw far dome -> main chrome cylinder -> near dome in exact 3D camera order
     const camX = P.getCameraWorldX();
+    const drawLeftDome = () => this._drawHemisphereCap(ctx, bodyLeft, vx - half, yCenter, zCenter, rY * 0.96, rZ * 0.96, domePalette);
+    const drawRightDome = () => this._drawHemisphereCap(ctx, bodyRight, vx + half, yCenter, zCenter, rY * 0.96, rZ * 0.96, domePalette);
+    const drawBody = () => this._drawProjectedCylinder(ctx, bodyLeft, bodyRight, yCenter, zCenter, rY, rZ, hullStops, {
+      specular: 'rgba(255, 255, 255, 0.62)',
+      collars: [
+        { t: 0.04, color: 'rgba(18, 28, 48, 0.78)', glow: 'rgba(140, 225, 255, 0.45)', width: 2.0 },
+        { t: 0.96, color: 'rgba(18, 28, 48, 0.78)', glow: 'rgba(140, 225, 255, 0.45)', width: 2.0 },
+        { t: 0.24, color: 'rgba(28, 40, 66, 0.48)', width: 1.4 },
+        { t: 0.76, color: 'rgba(28, 40, 66, 0.48)', width: 1.4 },
+      ],
+      drawNearCap: false,
+    });
+
     if (vx < camX) {
-      this._drawBox3D(ctx, vx - half, y0 + 0.02, bodyLeft, y1 - 0.02, z0, z1, capColors, { noPip: true });
-      this._drawBox3D(ctx, bodyLeft, y0, bodyRight, y1, z0, z1 + 0.04, hullColors, { noPip: true });
-      this._drawBox3D(ctx, bodyRight, y0 + 0.02, vx + half, y1 - 0.02, z0, z1, capColors, { noPip: true });
+      drawLeftDome();
+      drawBody();
+      drawRightDome();
     } else {
-      this._drawBox3D(ctx, bodyRight, y0 + 0.02, vx + half, y1 - 0.02, z0, z1, capColors, { noPip: true });
-      this._drawBox3D(ctx, bodyLeft, y0, bodyRight, y1, z0, z1 + 0.04, hullColors, { noPip: true });
-      this._drawBox3D(ctx, vx - half, y0 + 0.02, bodyLeft, y1 - 0.02, z0, z1, capColors, { noPip: true });
+      drawRightDome();
+      drawBody();
+      drawLeftDome();
     }
 
-    // Glowing cobalt-cyan cockpit strip along center of top deck
-    const coreInset = 0.16;
-    const cTL = P.project(bodyLeft + coreInset, y0 + 0.12, z1 + 0.05);
-    const cTR = P.project(bodyRight - coreInset, y0 + 0.12, z1 + 0.05);
-    const cBR = P.project(bodyRight - coreInset, y1 - 0.12, z1 + 0.05);
-    const cBL = P.project(bodyLeft + coreInset, y1 - 0.12, z1 + 0.05);
+    // Curved glowing energy canopy ribbon conformed to the upper cylindrical hull
     const pulse = 0.78 + 0.22 * Math.sin(time * 8);
     const coreColor =
       vaus.mode === 'L'
@@ -956,35 +1264,103 @@ export class IsoRenderer {
         : vaus.mode === 'E'
         ? `rgba(55, 170, 255, ${pulse})`
         : `rgba(45, 215, 255, ${pulse})`;
-    this._quad(ctx, cTL, cTR, cBR, cBL, coreColor, 'rgba(255,255,255,0.8)', 1);
 
-    // Laser Mode: Twin gleaming 3D laser cannons protruding forward!
+    const cInset = 0.16;
+    const bandSteps = 8;
+    const arcAngles = [0.22 * Math.PI, 0.36 * Math.PI, 0.50 * Math.PI, 0.64 * Math.PI];
+    const cL = bodyLeft + cInset;
+    const cR = bodyRight - cInset;
+
+    if (cR > cL + 0.1) {
+      ctx.save();
+      ctx.shadowColor = coreColor;
+      ctx.shadowBlur = 8;
+      // Upper glowing arc ribbon
+      const thTop = arcAngles[arcAngles.length - 1];
+      const thBot = arcAngles[0];
+      ctx.beginPath();
+      for (let i = 0; i <= bandSteps; i++) {
+        const x = cL + (cR - cL) * (i / bandSteps);
+        const p = P.project(x, yCenter + Math.cos(thTop) * rY * 1.03, zCenter + Math.sin(thTop) * rZ * 1.03);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      for (let i = bandSteps; i >= 0; i--) {
+        const x = cL + (cR - cL) * (i / bandSteps);
+        const p = P.project(x, yCenter + Math.cos(thBot) * rY * 1.03, zCenter + Math.sin(thBot) * rZ * 1.03);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = coreColor;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1.0;
+      ctx.stroke();
+
+      // White specular glint line running along canopy crest
+      const gL = P.project(cL + 0.08, yCenter + Math.cos(0.45 * Math.PI) * rY * 1.05, zCenter + Math.sin(0.45 * Math.PI) * rZ * 1.05);
+      const gR = P.project(cR - 0.08, yCenter + Math.cos(0.45 * Math.PI) * rY * 1.05, zCenter + Math.sin(0.45 * Math.PI) * rZ * 1.05);
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.moveTo(gL.x, gL.y);
+      ctx.lineTo(gR.x, gR.y);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Laser Mode: Twin gleaming tubular cylindrical laser barrels protruding forward!
     if (vaus.mode === 'L') {
-      const gunOffset = half * 0.58;
-      const gunColors = {
-        top: '#ff4757',
-        topHi: '#ffc2c7',
-        front: '#a81222',
-        side: '#6e0813',
-        rim: '#ffe0e3',
-      };
+      const gunOffset = half * 0.56;
       for (const side of [-1, 1]) {
         const gx = vx + side * gunOffset;
-        this._drawBox3D(ctx, gx - 0.09, y0 - 0.28, gx + 0.09, y0 + 0.08, z0 + 0.10, z1 + 0.14, gunColors, { noPip: true });
-        // Muzzle charge glow
-        const tip = P.project(gx, y0 - 0.30, z1 + 0.06);
-        ctx.fillStyle = '#fff0a8';
+        const bBack = P.project(gx, yCenter - rY * 0.15, zCenter + rZ * 0.72);
+        const bFront = P.project(gx, yCenter - rY - 0.34, zCenter + rZ * 0.62);
+        const bw = Math.max(4.2, bBack.s * 0.15);
+
+        ctx.save();
         ctx.beginPath();
-        ctx.arc(tip.x, tip.y, Math.max(2.2, tip.s * 0.08), 0, Math.PI * 2);
+        ctx.moveTo(bBack.x, bBack.y);
+        ctx.lineTo(bFront.x, bFront.y);
+        ctx.strokeStyle = '#6e0813';
+        ctx.lineWidth = bw + 2.2;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(bBack.x, bBack.y);
+        ctx.lineTo(bFront.x, bFront.y);
+        ctx.strokeStyle = '#ff4757';
+        ctx.lineWidth = bw;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(bBack.x - 1, bBack.y - 1);
+        ctx.lineTo(bFront.x - 1, bFront.y - 1);
+        ctx.strokeStyle = 'rgba(255, 224, 227, 0.85)';
+        ctx.lineWidth = Math.max(1.2, bw * 0.32);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Muzzle charge glow
+        ctx.shadowColor = '#ffef99';
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#fff5bd';
+        ctx.beginPath();
+        ctx.arc(bFront.x, bFront.y, Math.max(2.6, bFront.s * 0.085), 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
     }
 
-    // Catch Mode: Shimmering emerald magnetic field arc along front edge!
+    // Catch Mode: Shimmering emerald magnetic field arc along front curve of cylinder!
     if (vaus.mode === 'C') {
-      const mL = P.project(vx - half * 0.92, y0 - 0.08, z1 * 0.85);
-      const mM = P.project(vx, y0 - 0.24, z1 * 0.95);
-      const mR = P.project(vx + half * 0.92, y0 - 0.08, z1 * 0.85);
+      const mL = P.project(vx - half * 0.90, yCenter - rY * 0.82, zCenter + rZ * 0.55);
+      const mM = P.project(vx, yCenter - rY - 0.28, zCenter + rZ * 0.72);
+      const mR = P.project(vx + half * 0.90, yCenter - rY * 0.82, zCenter + rZ * 0.55);
       ctx.save();
       ctx.shadowColor = '#32ff7e';
       ctx.shadowBlur = 12;
@@ -1066,23 +1442,50 @@ export class IsoRenderer {
       ctx.arc(bp.x - r * 0.3, bp.y - r * 0.3, Math.max(1.2, r * 0.22), 0, Math.PI * 2);
       ctx.fill();
 
-      // Aiming laser guide line when ball is caught on Vaus!
+      // Holographic Aim Trajectory Laser Preview (reflects cleanly off left/right walls!)
       if (ball.stuck) {
-        const len = 2.1;
-        const aimX = bx + Math.cos(ball.aimAngle) * len;
-        const aimY = by + Math.sin(ball.aimAngle) * len;
-        const a0 = P.project(bx, by, BALL_Z);
-        const a1 = P.project(aimX, aimY, BALL_Z);
+        const totalLen = 3.4;
+        let dx = Math.cos(ball.aimAngle);
+        let dy = Math.sin(ball.aimAngle);
+        let curX = bx;
+        let curY = by;
+        let rem = totalLen;
+
         ctx.shadowBlur = 0;
         ctx.setLineDash([5, 5]);
-        ctx.lineDashOffset = -time * 28;
+        ctx.lineDashOffset = -time * 32;
         ctx.beginPath();
-        ctx.moveTo(a0.x, a0.y);
-        ctx.lineTo(a1.x, a1.y);
-        ctx.strokeStyle = 'rgba(130, 255, 210, 0.8)';
-        ctx.lineWidth = 1.8;
+        const startPt = P.project(curX, curY, BALL_Z);
+        ctx.moveTo(startPt.x, startPt.y);
+
+        for (let seg = 0; seg < 2 && rem > 0.05; seg++) {
+          let tHit = rem;
+          let bounce = false;
+          if (dx < -0.001) {
+            const tL = (BALL_RADIUS - curX) / dx;
+            if (tL > 0.02 && tL < tHit) { tHit = tL; bounce = true; }
+          } else if (dx > 0.001) {
+            const tR = (PLAYFIELD_W - BALL_RADIUS - curX) / dx;
+            if (tR > 0.02 && tR < tHit) { tHit = tR; bounce = true; }
+          }
+          curX += dx * tHit;
+          curY += dy * tHit;
+          const nextPt = P.project(curX, curY, BALL_Z);
+          ctx.lineTo(nextPt.x, nextPt.y);
+          rem -= tHit;
+          if (bounce) dx = -dx;
+        }
+        ctx.strokeStyle = 'rgba(110, 255, 225, 0.85)';
+        ctx.lineWidth = 1.9;
         ctx.stroke();
         ctx.setLineDash([]);
+
+        // Tiny glowing endpoint pip
+        const endPt = P.project(curX, curY, BALL_Z);
+        ctx.fillStyle = '#a8ffec';
+        ctx.beginPath();
+        ctx.arc(endPt.x, endPt.y, 3.0, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       ctx.restore();
@@ -1157,7 +1560,7 @@ export class IsoRenderer {
       // Bold embossed arcade capsule letter (S, C, E, L, D, B, P)
       ctx.shadowBlur = 0;
       const fontSize = Math.max(10, Math.round(h * 0.78));
-      ctx.font = `900 ${fontSize}px "Orbitron", "Courier New", monospace`;
+      ctx.font = `900 ${fontSize}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
@@ -1341,7 +1744,7 @@ export class IsoRenderer {
       const size = Math.max(12, Math.round(sp.s * (pop.big ? 0.54 : 0.36)));
 
       ctx.globalAlpha = alpha;
-      ctx.font = `900 ${size}px "Orbitron", "Courier New", monospace`;
+      ctx.font = `900 ${size}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
       ctx.fillText(pop.text, sp.x + 1.5, sp.y + 2);
       ctx.fillStyle = pop.color || '#ffffff';
@@ -1353,32 +1756,25 @@ export class IsoRenderer {
 
   _drawRoundBanner(ctx, state) {
     const cx = this.width * 0.5;
-    const cy = this.height * 0.54;
-    const base = Math.max(14, Math.min(28, this.width * 0.036));
+    const cy = this.height * 0.52;
+    const base = Math.max(16, Math.min(30, this.width * 0.036));
 
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Crisp translucent arcade ribbon
-    ctx.fillStyle = 'rgba(4, 10, 26, 0.78)';
-    ctx.fillRect(0, cy - base * 2.5, this.width, base * 5.0);
-    ctx.fillStyle = 'rgba(70, 210, 255, 0.65)';
-    ctx.fillRect(0, cy - base * 2.5, this.width, 2);
-    ctx.fillRect(0, cy + base * 2.5 - 2, this.width, 2);
-
-    ctx.font = `900 ${Math.round(base * 0.82)}px "Orbitron", monospace`;
-    ctx.fillStyle = '#50e0ff';
-    ctx.fillText(`PLAYER 1  •  ROUND ${state.round}`, cx, cy - base * 1.15);
-
-    ctx.font = `700 ${Math.round(base * 0.58)}px "Orbitron", monospace`;
-    ctx.fillStyle = '#b9d6ff';
-    ctx.fillText(state.roundName, cx, cy - base * 0.08);
+    ctx.font = `900 ${Math.round(base * 1.15)}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
+    ctx.fillStyle = '#000000';
+    ctx.fillText(`ROUND ${String(state.round).padStart(2, '0')}`, cx + 3, cy - base * 0.7 + 3);
+    ctx.fillStyle = '#3ee8ff';
+    ctx.fillText(`ROUND ${String(state.round).padStart(2, '0')}`, cx, cy - base * 0.7);
 
     if (Math.sin(state.time * 12) > -0.3) {
-      ctx.font = `900 ${Math.round(base * 1.05)}px "Orbitron", monospace`;
-      ctx.fillStyle = '#ffe94d';
-      ctx.fillText('READY', cx, cy + base * 1.25);
+      ctx.font = `900 ${Math.round(base * 0.92)}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
+      ctx.fillStyle = '#000000';
+      ctx.fillText('READY!', cx + 2, cy + base * 0.6 + 2);
+      ctx.fillStyle = '#ffe229';
+      ctx.fillText('READY!', cx, cy + base * 0.6);
     }
 
     ctx.restore();
@@ -1387,33 +1783,26 @@ export class IsoRenderer {
   _drawClearBanner(ctx, state) {
     const cx = this.width * 0.5;
     const cy = this.height * 0.5;
-    const base = Math.max(15, Math.min(30, this.width * 0.04));
+    const base = Math.max(16, Math.min(30, this.width * 0.04));
 
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.fillStyle = 'rgba(4, 12, 30, 0.82)';
-    ctx.fillRect(0, cy - base * 2.0, this.width, base * 4.0);
-    ctx.fillStyle = state.phase === 'warping' ? '#ff55ff' : '#3cff88';
-    ctx.fillRect(0, cy - base * 2.0, this.width, 2);
-    ctx.fillRect(0, cy + base * 2.0 - 2, this.width, 2);
+    const title = state.phase === 'warping' ? 'WARP BREAK!' : `ROUND ${state.round} CLEAR`;
+    ctx.font = `900 ${Math.round(base * 1.15)}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
+    ctx.fillStyle = '#000000';
+    ctx.fillText(title, cx + 3, cy - base * 0.35 + 3);
+    ctx.fillStyle = state.phase === 'warping' ? '#ff8cff' : '#66ff9e';
+    ctx.fillText(title, cx, cy - base * 0.35);
 
-    ctx.font = `900 ${Math.round(base * 1.05)}px "Orbitron", monospace`;
-    ctx.fillStyle = state.phase === 'warping' ? '#ff8cff' : '#6bffa4';
-    ctx.fillText(
-      state.phase === 'warping' ? 'WARP BREAK!' : `ROUND ${state.round} CLEAR!`,
-      cx,
-      cy - base * 0.45
-    );
-
-    ctx.font = `700 ${Math.round(base * 0.6)}px "Orbitron", monospace`;
-    ctx.fillStyle = '#ffe966';
-    ctx.fillText(
-      state.phase === 'warping' ? '+10,000 WARP BONUS' : 'PREPARE FOR NEXT STAGE',
-      cx,
-      cy + base * 0.85
-    );
+    if (state.phase === 'warping') {
+      ctx.font = `900 ${Math.round(base * 0.62)}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
+      ctx.fillStyle = '#000000';
+      ctx.fillText('+10,000', cx + 2, cy + base * 0.75 + 2);
+      ctx.fillStyle = '#ffe229';
+      ctx.fillText('+10,000', cx, cy + base * 0.75);
+    }
 
     ctx.restore();
   }

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#040712" />
+  <title>DEFENDER — ISO ARCADE 3D</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="arcade-shell">
+    <section id="canvas-wrap">
+      <canvas id="game-canvas" aria-label="Defender Playfield"></canvas>
+    </section>
+
+    <!-- Shared Classic Compact Top Arcade HUD (sits cleanly above Overhead Scanner!) -->
+    <header id="hud-top">
+      <div class="arcade-hud-center">
+        <div class="arcade-row-scores">
+          <div class="arcade-col">
+            <span class="arcade-label red">1UP</span>
+            <span id="hud-score" class="arcade-value">000000</span>
+          </div>
+          <div class="arcade-col">
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <span id="hud-high" class="arcade-value gold">000000</span>
+          </div>
+          <div class="arcade-col">
+            <span class="arcade-label cyan">WAVE</span>
+            <span id="hud-wave" class="arcade-value">01</span>
+          </div>
+        </div>
+
+        <div class="arcade-row-meta">
+          <div id="hud-lives" class="lives-row" aria-label="Ships"></div>
+          <div id="hud-bombs" class="bombs-row" aria-label="Smart Bombs"></div>
+          <span id="hud-alert" class="alert-tag hidden">ABDUCTION!</span>
+        </div>
+      </div>
+
+      <!-- Minimal Cabinet Service Strip (Bottom-Left) -->
+      <nav class="hud-controls" aria-label="Cabinet controls">
+        <button id="btn-arcade" class="util-btn menu-link" type="button" title="Arcade Menu">MENU</button>
+        <span id="gamepad-badge" class="util-tag hidden">PAD</span>
+        <button id="btn-crt" class="util-btn" type="button" title="Toggle CRT scanlines (G)">CRT ON</button>
+        <button id="btn-stick" class="util-btn" type="button" title="Toggle touch stick (J)">STICK</button>
+        <button id="btn-music" class="util-btn" type="button" title="Toggle music (M)">BGM ON</button>
+        <button id="btn-mute" class="util-btn" type="button" title="Toggle SFX (N)">SFX ON</button>
+        <button id="btn-pause" class="util-btn" type="button" title="Pause (P)">PAUSE</button>
+      </nav>
+    </header>
+
+    <!-- Classic Minimal Attract Overlay -->
+    <section id="overlay-title" class="attract-overlay active">
+      <div class="attract-top">
+        <h1 class="attract-title">DEFENDER</h1>
+      </div>
+
+      <div class="attract-bottom">
+        <div class="level-picker" aria-label="Start Attack Wave">
+          <button id="btn-lvl-prev" class="mini-btn" type="button" aria-label="Previous wave">◀</button>
+          <span id="title-lvl-val" class="level-picker-val">01 · EMBER RIDGE</span>
+          <button id="btn-lvl-next" class="mini-btn" type="button" aria-label="Next wave">▶</button>
+        </div>
+        <button id="btn-start" class="attract-prompt" type="button">PRESS START</button>
+      </div>
+    </section>
+
+    <!-- Classic Minimal Pause Overlay -->
+    <section id="overlay-pause" class="overlay">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading">PAUSED</h2>
+        <div class="arcade-actions">
+          <button id="btn-resume" class="arcade-btn primary" type="button">RESUME</button>
+          <button id="btn-restart-pause" class="arcade-btn" type="button">RESTART</button>
+          <button id="btn-pause-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Classic Minimal Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading danger">GAME OVER</h2>
+        <div class="arcade-final-scores">
+          <div>
+            <span class="arcade-label">SCORE</span>
+            <strong id="go-score" class="arcade-value big">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <strong id="go-high" class="arcade-value big gold">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label cyan">WAVE</span>
+            <strong id="go-wave" class="arcade-value big">01</strong>
+          </div>
+        </div>
+        <div class="arcade-actions">
+          <button id="btn-play-again" class="arcade-btn primary" type="button">PLAY AGAIN</button>
+          <button id="btn-go-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Floating Touch Controls (Joystick + Fire + Smart Bomb + Hyperspace) -->
+    <div id="virtual-joystick" class="virtual-joystick hidden" aria-label="Virtual Joystick">
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+    <button id="btn-hyper-touch" class="hyper-touch-btn hidden" type="button" aria-label="Hyperspace">HYP</button>
+    <button id="btn-bomb-touch" class="bomb-touch-btn hidden" type="button" aria-label="Smart Bomb">BOMB</button>
+    <button id="btn-fire-touch" class="fire-touch-btn hidden" type="button" aria-label="Fire Laser">FIRE</button>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
