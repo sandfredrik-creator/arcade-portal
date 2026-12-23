@@ -21,10 +21,9 @@ const audio = new DefenderAudio();
 
 function readCabinetCrt() {
   try {
-    const v = localStorage.getItem(CABINET_CRT_KEY);
-    return v === null ? true : v === '1';
+    return localStorage.getItem(CABINET_CRT_KEY) === '1';
   } catch {
-    return true;
+    return false;
   }
 }
 let cabinetCrtOn = readCabinetCrt();

@@ -21,10 +21,9 @@ audio.preload();
 // Sync CRT preference with parent arcade cabinet
 function readCabinetCrt() {
   try {
-    const v = localStorage.getItem(CABINET_CRT_KEY);
-    return v === null ? true : v === '1';
+    return localStorage.getItem(CABINET_CRT_KEY) === '1';
   } catch {
-    return true;
+    return false;
   }
 }
 // When embedded inside the parent cabinet, parent already renders the glass CRT overlay,

@@ -40,10 +40,9 @@ export function setSavedMuted(muted) {
 
 export function getSavedCrt() {
   try {
-    const v = localStorage.getItem(CABINET_PREFS.CRT_KEY);
-    return v === null ? true : v === '1'; // Authentic subtle CRT scanlines ON by default!
+    return localStorage.getItem(CABINET_PREFS.CRT_KEY) === '1';
   } catch {
-    return true;
+    return false;
   }
 }
 
