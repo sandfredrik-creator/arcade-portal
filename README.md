@@ -2,7 +2,7 @@
 
 A cross-platform **Isometric 3D WebGL Arcade Suite** featuring **Pac-Man 3D**, **Bomberman 3D**, and **Isometric Arkanoid**, built with custom 3D visuals, open-source CC0 retro sound effects, and full support for **PC, iPad, Phone, and Gamepads/Joysticks**.
 
-**Play Live:** https://sandfredrik-creator.github.io/iso-pacman-3d/
+**Play Live:** https://sandfredrik-creator.github.io/arcade-portal/
 
 ---
 
