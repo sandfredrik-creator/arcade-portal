@@ -4,6 +4,7 @@ import { UridiumAudio } from './audio.js';
 import { UridiumRenderer } from './renderer.js';
 import { UridiumGame } from './game.js';
 import { GamepadPoller } from '../../../shared/input/gamepadAdapter.js';
+import { mountBuildStamp } from '../../../shared/buildInfo.js';
 
 const CABINET_CRT_KEY = 'iso_arcade_crt_v1';
 const IS_EMBEDDED = window.self !== window.top;
@@ -26,6 +27,7 @@ function readCabinetCrt() {
 }
 let cabinetCrtOn = readCabinetCrt();
 renderer.crtEnabled = !IS_EMBEDDED && cabinetCrtOn;
+mountBuildStamp();
 
 // HUD & Overlay Elements
 const elScore = document.getElementById('hud-score');

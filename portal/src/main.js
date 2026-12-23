@@ -3,6 +3,7 @@ import * as THREE from '../../shared/vendor/three.module.min.js';
 
 
 import { GamepadPoller } from '../../shared/input/gamepadAdapter.js';
+import { mountBuildStamp } from '../../shared/buildInfo.js';
 import {
   CabinetMenuAudio,
   applyCabinetCrtClass,
@@ -834,6 +835,7 @@ class ArcadeLauncher {
 
     this.crtEnabled = getSavedCrt();
     applyCabinetCrtClass(this.crtEnabled);
+    mountBuildStamp();
 
     this.idleSeconds = 0;
     this.demoCycleIndex = 0;

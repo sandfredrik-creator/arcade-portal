@@ -7,6 +7,7 @@ import {
   setSavedMusicMuted,
   setSavedMuted,
 } from '../audio/cabinetAudio.js';
+import { mountBuildStamp } from '../buildInfo.js';
 
 export function isEmbedded() {
   try {
@@ -41,6 +42,7 @@ export function notifyMuteSync(muted) {
 export function initCabinetBridge({ onMusicChange } = {}) {
   const embedded = isEmbedded();
   document.body.classList.toggle('is-embedded', embedded);
+  mountBuildStamp();
 
   let crtEnabled = getSavedCrt();
   const btnCrt = document.getElementById('btn-crt');

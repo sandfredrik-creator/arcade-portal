@@ -7,6 +7,7 @@ import { ArcadeAudio } from './audio.js';
 import { IsoRenderer } from './renderer.js';
 import { ArkanoidGame } from './game.js';
 import { GamepadPoller } from '../../../shared/input/gamepadAdapter.js';
+import { mountBuildStamp } from '../../../shared/buildInfo.js';
 
 const CABINET_CRT_KEY = 'iso_arcade_crt_v1';
 
@@ -31,6 +32,7 @@ function readCabinetCrt() {
 const IS_EMBEDDED = window.self !== window.top;
 let cabinetCrtOn = readCabinetCrt();
 renderer.crtEnabled = !IS_EMBEDDED && cabinetCrtOn;
+mountBuildStamp();
 
 // HUD elements
 const elScore = document.getElementById('hud-score');
