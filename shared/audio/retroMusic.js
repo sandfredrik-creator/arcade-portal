@@ -861,7 +861,7 @@ export const TRACKS = {
 };
 
 export class RetroMusicEngine {
-  constructor() {
+  constructor(options = {}) {
     this.ctx = null;
     this.ownsCtx = false;
     this.musicGain = null;
@@ -875,7 +875,9 @@ export class RetroMusicEngine {
     this.noiseBuffer = null;
     this.waves = null;
 
-    this.muted = getSavedMusicMuted();
+    this.prefKey = options.prefKey || MUSIC_PREF_KEY;
+    this.defaultMuted = Boolean(options.defaultMuted);
+    this.muted = this._loadMuted();
     this.paused = false;
     this.intensity = 0; // 0 = normal, 1 = tense/boss/escape
     this.playing = false;
@@ -1099,12 +1101,29 @@ export class RetroMusicEngine {
     }, this.intervalMs);
   }
 
+  _loadMuted() {
+    try {
+      const v = localStorage.getItem(this.prefKey);
+      return v === null ? this.defaultMuted : v === '1';
+    } catch {
+      return this.defaultMuted;
+    }
+  }
+
+  _saveMuted(muted) {
+    try {
+      localStorage.setItem(this.prefKey, muted ? '1' : '0');
+    } catch {
+      // ignore storage restrictions
+    }
+  }
+
   play(trackId, { restart = false } = {}) {
     if (this.disposed) return;
     const track = TRACKS[trackId];
     if (!track) return;
 
-    this.muted = getSavedMusicMuted();
+    this.muted = this._loadMuted();
 
     if (this.playing && this.trackId === trackId && !restart) {
       this._syncBus(false);
@@ -1152,7 +1171,7 @@ export class RetroMusicEngine {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
-    setSavedMusicMuted(this.muted);
+    this._saveMuted(this.muted);
     this._syncBus(false);
     return this.muted;
   }

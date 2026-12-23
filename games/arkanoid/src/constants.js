@@ -16,11 +16,13 @@ export const VAUS_EXPAND_W = 3.08; // 1.5x Expand
 export const VAUS_H = 0.44;
 export const VAUS_Z = 0.38;
 
-export const BALL_RADIUS = 0.21;
+export const BALL_RADIUS = 0.165;
 export const BALL_Z = 0.28;
 export const BALL_BASE_SPEED = 10.6; // Snappy 1986 arcade speed (logical units / sec)
 export const BALL_MIN_SPEED = 7.0;
-export const BALL_MAX_SPEED = 17.8;
+export const BALL_MAX_SPEED = 18.2;
+export const BALL_ACCEL_DELAY = 6.0; // Seconds in play before speed ramps up
+export const BALL_ACCEL_PER_SEC = 0.24; // Logical units/sec² acceleration after delay
 
 export const CAPSULE_W = 0.86;
 export const CAPSULE_H = 0.40;

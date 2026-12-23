@@ -47,7 +47,6 @@ const elGoScore = document.getElementById('go-score');
 const elGoHigh = document.getElementById('go-high');
 const elGoRound = document.getElementById('go-round');
 
-const elTitleRound = document.getElementById('title-round-val');
 const elTouchActionBtn = document.getElementById('btn-touch-action');
 const elTouchActionLabel = document.getElementById('touch-action-label');
 
@@ -60,8 +59,6 @@ const btnPause = document.getElementById('btn-pause');
 const gamepadBadge = document.getElementById('gamepad-badge');
 
 const glidePad = document.getElementById('glide-pad');
-
-let selectedStartRound = 1;
 
 function padScore(n) {
   return String(Math.max(0, Math.floor(n))).padStart(6, '0');
@@ -185,29 +182,9 @@ function syncMusicForState() {
   }
 }
 
-// Round selector on title screen
-function refreshRoundPicker() {
-  if (elTitleRound) elTitleRound.textContent = `ROUND ${padRound(selectedStartRound)}`;
-}
-refreshRoundPicker();
-
-document.getElementById('btn-round-prev')?.addEventListener('click', () => {
-  audio.unlock();
-  audio.playUiClick?.();
-  selectedStartRound = selectedStartRound <= 1 ? ROUNDS.length : selectedStartRound - 1;
-  refreshRoundPicker();
-});
-
-document.getElementById('btn-round-next')?.addEventListener('click', () => {
-  audio.unlock();
-  audio.playUiClick?.();
-  selectedStartRound = selectedStartRound >= ROUNDS.length ? 1 : selectedStartRound + 1;
-  refreshRoundPicker();
-});
-
 // Start / Resume / Restart / Menu buttons
 document.getElementById('btn-start')?.addEventListener('click', () => {
-  game.startNewGame(selectedStartRound);
+  game.startNewGame(1);
   restartArkanoidMusic();
 });
 
@@ -261,8 +238,7 @@ function toggleCamera() {
 
 function toggleMusic() {
   audio.unlock();
-  const muted = audio.toggleMusic();
-  window.parent?.postMessage({ type: 'CABINET_MUSIC_SYNC', muted }, '*');
+  audio.toggleMusic();
   syncToggleLabels();
 }
 
@@ -292,9 +268,6 @@ window.addEventListener('message', (e) => {
   if (e.data.type === 'CABINET_CRT') {
     cabinetCrtOn = Boolean(e.data.enabled);
     renderer.crtEnabled = !IS_EMBEDDED && cabinetCrtOn;
-    syncToggleLabels();
-  } else if (e.data.type === 'CABINET_MUSIC') {
-    audio.setMusicMuted(Boolean(e.data.muted));
     syncToggleLabels();
   }
 });
@@ -327,22 +300,8 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (game.state.phase === 'title') {
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
-      audio.unlock();
-      audio.playUiClick?.();
-      selectedStartRound = selectedStartRound <= 1 ? ROUNDS.length : selectedStartRound - 1;
-      refreshRoundPicker();
-      return;
-    }
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-      audio.unlock();
-      audio.playUiClick?.();
-      selectedStartRound = selectedStartRound >= ROUNDS.length ? 1 : selectedStartRound + 1;
-      refreshRoundPicker();
-      return;
-    }
     if (e.code === 'Space' || e.code === 'Enter') {
-      if (!e.repeat) { game.startNewGame(selectedStartRound); restartArkanoidMusic(); }
+      if (!e.repeat) { game.startNewGame(1); restartArkanoidMusic(); }
       return;
     }
     if (e.code === 'Escape') {
@@ -404,18 +363,8 @@ function pollGamepad(dt) {
   }
 
   if (game.state.phase === 'title') {
-    if (pad.justDir.left || pad.just('l1')) {
-      audio.unlock();
-      audio.playUiClick?.();
-      selectedStartRound = selectedStartRound <= 1 ? ROUNDS.length : selectedStartRound - 1;
-      refreshRoundPicker();
-    } else if (pad.justDir.right || pad.just('r1')) {
-      audio.unlock();
-      audio.playUiClick?.();
-      selectedStartRound = selectedStartRound >= ROUNDS.length ? 1 : selectedStartRound + 1;
-      refreshRoundPicker();
-    } else if (pad.just('a') || pad.just('start')) {
-      game.startNewGame(selectedStartRound);
+    if (pad.just('a') || pad.just('start')) {
+      game.startNewGame(1);
       restartArkanoidMusic();
     } else if (pad.just('y')) {
       toggleCamera();
@@ -490,7 +439,8 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (game.state.phase === 'title') {
-    game.startNewGame(selectedStartRound);
+    game.startNewGame(1);
+    restartArkanoidMusic();
     return;
   }
   if (e.pointerType === 'mouse') {

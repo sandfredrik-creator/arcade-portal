@@ -36,7 +36,7 @@ export class ArcadeAudio {
     this.loaded = false;
     this.loadingPromise = null;
     this.lastPlayed = new Map();
-    this.music = new RetroMusicEngine();
+    this.music = new RetroMusicEngine({ prefKey: 'iso_arkanoid_music_v1', defaultMuted: true });
 
     try {
       const shared = localStorage.getItem(CABINET_MUTED_KEY);
@@ -192,18 +192,7 @@ export class ArcadeAudio {
 
   // Subtle retro arcade harmonic layers reinforcing WAV samples for rich cabinet presence
   _playAccentLayer(name, rate) {
-    if (name === 'gold') {
-      // Unmistakable resonant metallic bell ring for indestructible gold bricks
-      this._tone(1320 * rate, 1280 * rate, 0.13, 'sine', 0.14, 0);
-      this._tone(1980 * rate, 1940 * rate, 0.09, 'triangle', 0.08, 0);
-    } else if (name === 'silver') {
-      this._tone(960 * rate, 760 * rate, 0.075, 'triangle', 0.12, 0);
-    } else if (name === 'brick') {
-      const f = 520 * Math.max(0.85, Math.min(1.65, rate));
-      this._tone(f, f * 1.12, 0.055, 'triangle', 0.09, 0);
-    } else if (name === 'paddle') {
-      this._tone(210 * rate, 340 * rate, 0.065, 'triangle', 0.14, 0);
-    } else if (name === 'laser') {
+    if (name === 'laser') {
       this._tone(1180 * rate, 310 * rate, 0.07, 'sawtooth', 0.09, 0);
     } else if (name === 'extra_life') {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
@@ -241,7 +230,16 @@ export class ArcadeAudio {
       const g = this.ctx.createGain();
       g.gain.value = Math.max(0, Math.min(1.2, gain));
 
-      src.connect(g);
+      if (name === 'silver' || name === 'gold') {
+        // Subtle warm low-pass so hard bricks sound clearly muffled vs. regular brick ding
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = name === 'gold' ? 1300 : 1800;
+        src.connect(lp);
+        lp.connect(g);
+      } else {
+        src.connect(g);
+      }
       g.connect(this.masterGain);
       src.start(0);
     } catch {

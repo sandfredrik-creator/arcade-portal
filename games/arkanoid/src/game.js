@@ -17,6 +17,8 @@ import {
   BALL_BASE_SPEED,
   BALL_MIN_SPEED,
   BALL_MAX_SPEED,
+  BALL_ACCEL_DELAY,
+  BALL_ACCEL_PER_SEC,
   CAPSULE_W,
   CAPSULE_H,
   CAPSULE_FALL_SPEED,
@@ -101,6 +103,7 @@ export class ArkanoidGame {
       enemySpawnCooldown: 9.0,
       breakGateOpen: false,
       roundElapsed: 0,
+      roundBaseSpeed: BALL_BASE_SPEED,
       // Authentic capsule drop rhythm state
       bricksSinceDrop: 0,
       nextDropInterval: 4, // First capsule arrives briskly around 4th-5th brick
@@ -137,6 +140,7 @@ export class ArkanoidGame {
         vx: 0,
         vy: 0,
         speed: BALL_BASE_SPEED,
+        inPlayTime: 0,
         stuck: true,
         stuckOffset: 0.22,
         stuckTimer: 0,
@@ -254,9 +258,10 @@ export class ArkanoidGame {
     }
 
     const baseSpeed = Math.min(
-      BALL_MAX_SPEED - 1.5,
+      BALL_MAX_SPEED - 2.5,
       BALL_BASE_SPEED + (s.round - 1) * 0.42
     );
+    s.roundBaseSpeed = baseSpeed;
 
     s.balls = [
       {
@@ -267,6 +272,7 @@ export class ArkanoidGame {
         vx: 0,
         vy: 0,
         speed: baseSpeed,
+        inPlayTime: 0,
         stuck: true,
         stuckOffset: 0.25,
         stuckTimer: 0,
@@ -539,6 +545,13 @@ export class ArkanoidGame {
       const ball = s.balls[i];
       if (ball.stuck) continue;
 
+      // Gradually accelerate balls after they have been in play for a while
+      ball.inPlayTime = (ball.inPlayTime || 0) + dt;
+      if (ball.inPlayTime > BALL_ACCEL_DELAY) {
+        ball.speed = Math.min(BALL_MAX_SPEED, ball.speed + BALL_ACCEL_PER_SEC * dt);
+        this._normalizeBallSpeed(ball);
+      }
+
       // Record smooth time-spaced motion trail
       ball.trailAcc = (ball.trailAcc || 0) + dt;
       if (ball.trailAcc >= 0.011) {
@@ -562,14 +575,14 @@ export class ArkanoidGame {
           ball.vx = Math.abs(ball.vx);
           ball.stalemateHits++;
           this._guardHorizontalAngle(ball);
-          this.audio.play('wall', { gain: 0.65 });
+          this.audio.play('wall', { gain: 0.72, rate: 0.96 + Math.random() * 0.08 });
           this._spawnSparks(0.02, ball.y, 0.28, '#9be8ff', 4);
         } else if (ball.x + BALL_RADIUS > PLAYFIELD_W) {
           ball.x = PLAYFIELD_W - BALL_RADIUS;
           ball.vx = -Math.abs(ball.vx);
           ball.stalemateHits++;
           this._guardHorizontalAngle(ball);
-          this.audio.play('wall', { gain: 0.65 });
+          this.audio.play('wall', { gain: 0.72, rate: 0.96 + Math.random() * 0.08 });
           this._spawnSparks(PLAYFIELD_W - 0.02, ball.y, 0.28, '#9be8ff', 4);
         }
 
@@ -578,7 +591,7 @@ export class ArkanoidGame {
           ball.vy = Math.abs(ball.vy);
           ball.stalemateHits++;
           this._guardHorizontalAngle(ball);
-          this.audio.play('wall', { gain: 0.65 });
+          this.audio.play('wall', { gain: 0.72, rate: 0.96 + Math.random() * 0.08 });
           this._spawnSparks(ball.x, 0.02, 0.28, '#9be8ff', 4);
         }
 
@@ -615,11 +628,11 @@ export class ArkanoidGame {
             // Authentic Arkanoid zone-based bounce angle:
             // Center bounces steeply (-90 deg +/- 16 deg), outer bumper caps bounce sharply (+/- 60 deg)
             const bounceAngle = -Math.PI * 0.5 + rel * (Math.PI * 0.345);
-            // Gentle authentic arcade speed escalation over long rallies
-            ball.speed = Math.min(BALL_MAX_SPEED, ball.speed + 0.11);
+            // Subtle bump on paddle hits (primary ramp is time in play)
+            ball.speed = Math.min(BALL_MAX_SPEED, ball.speed + 0.04);
             ball.vx = Math.cos(bounceAngle) * ball.speed;
             ball.vy = Math.sin(bounceAngle) * ball.speed;
-            this.audio.play('paddle', { gain: 0.85, rate: 0.96 + Math.abs(rel) * 0.14 });
+            this.audio.play('paddle', { gain: 0.88, rate: 0.94 + Math.abs(rel) * 0.12 });
             this._spawnSparks(ball.x, vTop, 0.32, '#8ef6ff', 6);
           }
         }
@@ -662,8 +675,8 @@ export class ArkanoidGame {
             ball.y += hitNormalY * 0.03;
           }
 
-          // Subtle acceleration on brick hits (classic arcade tension)
-          ball.speed = Math.min(BALL_MAX_SPEED, ball.speed + 0.06);
+          // Tiny acceleration on brick hits (primary ramp is time in play)
+          ball.speed = Math.min(BALL_MAX_SPEED, ball.speed + 0.02);
           this._normalizeBallSpeed(ball);
 
           const destroyed = this._hitBrick(hitBrick, ball.x, ball.y);
@@ -741,18 +754,18 @@ export class ArkanoidGame {
     brick.hitFlash = 1.0;
 
     if (def.indestructible) {
-      // Gold brick clang + sheen wave
+      // Gold brick muffled heavy clang + sheen wave
       brick.sheenTimer = 0.42;
-      this.audio.play('gold', { gain: 0.72, rate: 0.96 + Math.random() * 0.08 });
+      this.audio.play('gold', { gain: 0.80, rate: 0.94 + Math.random() * 0.08 });
       this._spawnSparks(impactX, impactY, BRICK_Z, '#ffe878', 6);
       return false;
     }
 
     brick.hp--;
     if (brick.hp > 0) {
-      // Silver brick damaged, not yet broken
+      // Silver brick damaged (muffled armored knock), not yet broken
       brick.sheenTimer = 0.42;
-      this.audio.play('silver', { gain: 0.78, rate: 1.02 });
+      this.audio.play('silver', { gain: 0.84, rate: 0.95 });
       this._spawnSparks(impactX, impactY, BRICK_Z, '#eef6ff', 7);
       this._addShake(2.2, 0.08);
       return false;
@@ -766,11 +779,12 @@ export class ArkanoidGame {
     const pts = def.silver ? def.points * s.round : def.points;
     this._addScore(pts);
 
-    const pitch = Math.min(1.42, 0.96 + Math.min(12, s.comboCount) * 0.036);
-    this.audio.play(def.silver ? 'silver' : 'brick', {
-      gain: def.silver ? 0.85 : 0.76,
-      rate: def.silver ? 1.24 : pitch,
-    });
+    if (def.silver) {
+      this.audio.play('brick', { gain: 0.85, rate: 1.12 });
+    } else {
+      const pitch = Math.min(1.38, 0.96 + Math.min(10, s.comboCount) * 0.032);
+      this.audio.play('brick', { gain: 0.82, rate: pitch });
+    }
 
     if (def.silver) {
       this._addShake(3.8, 0.14);
@@ -926,9 +940,13 @@ export class ArkanoidGame {
 
     switch (type) {
       case 'S': {
-        // SLOW: reduce ball speed
+        // SLOW: reset ball speed & acceleration timer back to base speed (or slow further if already slow)
+        const targetSpeed = Math.max(BALL_MIN_SPEED, Math.min(s.roundBaseSpeed || BALL_BASE_SPEED, BALL_BASE_SPEED));
         for (const b of s.balls) {
-          b.speed = Math.max(BALL_MIN_SPEED, b.speed * 0.77);
+          b.inPlayTime = 0;
+          b.speed = b.speed > targetSpeed + 0.35
+            ? targetSpeed
+            : Math.max(BALL_MIN_SPEED, b.speed * 0.85);
           this._normalizeBallSpeed(b);
         }
         this.audio.play('powerup', { gain: 0.82, rate: 0.86 });
@@ -977,6 +995,7 @@ export class ArkanoidGame {
               vx: Math.cos(a) * source.speed,
               vy: Math.sin(a) * source.speed,
               speed: source.speed,
+              inPlayTime: source.inPlayTime || 0,
               stuck: false,
               stuckOffset: 0,
               stuckTimer: 0,

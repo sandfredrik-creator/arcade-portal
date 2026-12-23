@@ -1,6 +1,5 @@
 // DEFENDER — Unified Arcade Cabinet Entry, 120Hz Fixed Loop, Keyboard + Gamepad + Touch Controls
 
-import { WORLDS } from './constants.js';
 import { DefenderAudio } from './audio.js';
 import { DefenderRenderer } from './renderer.js';
 import { DefenderGame } from './game.js';
@@ -44,7 +43,6 @@ const ovGameOver = document.getElementById('overlay-gameover');
 const elGoScore = document.getElementById('go-score');
 const elGoHigh = document.getElementById('go-high');
 const elGoWave = document.getElementById('go-wave');
-const elTitleLvl = document.getElementById('title-lvl-val');
 
 const btnArcade = document.getElementById('btn-arcade');
 const btnCrt = document.getElementById('btn-crt');
@@ -60,7 +58,6 @@ const fireTouchBtn = document.getElementById('btn-fire-touch');
 const bombTouchBtn = document.getElementById('btn-bomb-touch');
 const hyperTouchBtn = document.getElementById('btn-hyper-touch');
 
-let selectedStartWave = 1;
 let lastLivesRendered = -1;
 let lastBombsRendered = -1;
 let joystickVisible = false;
@@ -159,28 +156,8 @@ function syncMusicForState() {
   }
 }
 
-function refreshWavePicker() {
-  const w = WORLDS[(selectedStartWave - 1) % WORLDS.length];
-  if (elTitleLvl) elTitleLvl.textContent = `${padNum(selectedStartWave)} · ${w.name}`;
-}
-refreshWavePicker();
-
-document.getElementById('btn-lvl-prev')?.addEventListener('click', () => {
-  audio.unlock();
-  audio.playUiClick();
-  selectedStartWave = selectedStartWave <= 1 ? WORLDS.length : selectedStartWave - 1;
-  refreshWavePicker();
-});
-
-document.getElementById('btn-lvl-next')?.addEventListener('click', () => {
-  audio.unlock();
-  audio.playUiClick();
-  selectedStartWave = selectedStartWave >= WORLDS.length ? 1 : selectedStartWave + 1;
-  refreshWavePicker();
-});
-
 document.getElementById('btn-start')?.addEventListener('click', () => {
-  game.startNewGame(selectedStartWave);
+  game.startNewGame(1);
   restartDefenderMusic();
 });
 document.getElementById('btn-resume')?.addEventListener('click', () => game.togglePause());
@@ -290,22 +267,8 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (game.state.phase === 'title') {
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
-      audio.unlock();
-      audio.playUiClick();
-      selectedStartWave = selectedStartWave <= 1 ? WORLDS.length : selectedStartWave - 1;
-      refreshWavePicker();
-      return;
-    }
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-      audio.unlock();
-      audio.playUiClick();
-      selectedStartWave = selectedStartWave >= WORLDS.length ? 1 : selectedStartWave + 1;
-      refreshWavePicker();
-      return;
-    }
     if (e.code === 'Space' || e.code === 'Enter') {
-      if (!e.repeat) { game.startNewGame(selectedStartWave); restartDefenderMusic(); }
+      if (!e.repeat) { game.startNewGame(1); restartDefenderMusic(); }
       return;
     }
     if (e.code === 'Escape') { returnToArcade(); return; }
@@ -359,7 +322,7 @@ window.addEventListener('blur', () => {
 canvas.addEventListener('pointerdown', () => {
   audio.unlock();
   if (game.state.phase === 'title') {
-    game.startNewGame(selectedStartWave);
+    game.startNewGame(1);
     restartDefenderMusic();
   }
 });
@@ -458,14 +421,8 @@ function pollGamepad() {
   }
 
   if (game.state.phase === 'title') {
-    if (pad.justDir.left || pad.just('l1')) {
-      selectedStartWave = selectedStartWave <= 1 ? WORLDS.length : selectedStartWave - 1;
-      refreshWavePicker();
-    } else if (pad.justDir.right || pad.just('r1')) {
-      selectedStartWave = selectedStartWave >= WORLDS.length ? 1 : selectedStartWave + 1;
-      refreshWavePicker();
-    } else if (pad.just('a') || pad.just('start')) {
-      game.startNewGame(selectedStartWave);
+    if (pad.just('a') || pad.just('start')) {
+      game.startNewGame(1);
       restartDefenderMusic();
     } else if (pad.just('select') || pad.just('home') || pad.just('b')) {
       returnToArcade();

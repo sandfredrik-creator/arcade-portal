@@ -1,6 +1,5 @@
 // URIDIUM — Unified Arcade Cabinet Entry, 120Hz Fixed Loop, Keyboard + Gamepad + Touch Controls
 
-import { DREADNOUGHTS } from './constants.js';
 import { UridiumAudio } from './audio.js';
 import { UridiumRenderer } from './renderer.js';
 import { UridiumGame } from './game.js';
@@ -42,7 +41,6 @@ const ovGameOver = document.getElementById('overlay-gameover');
 const elGoScore = document.getElementById('go-score');
 const elGoHigh = document.getElementById('go-high');
 const elGoLevel = document.getElementById('go-level');
-const elTitleLvl = document.getElementById('title-lvl-val');
 
 const btnArcade = document.getElementById('btn-arcade');
 const btnCrt = document.getElementById('btn-crt');
@@ -56,7 +54,6 @@ const joyBaseEl = document.getElementById('virtual-joystick');
 const joyKnobEl = document.getElementById('joystick-knob');
 const fireTouchBtn = document.getElementById('btn-fire-touch');
 
-let selectedStartLevel = 1;
 let lastLivesRendered = -1;
 let joystickVisible = false;
 
@@ -149,28 +146,8 @@ function syncMusicForState() {
   }
 }
 
-function refreshLevelPicker() {
-  const d = DREADNOUGHTS[(selectedStartLevel - 1) % DREADNOUGHTS.length];
-  if (elTitleLvl) elTitleLvl.textContent = `${padLvl(selectedStartLevel)} · ${d.name}`;
-}
-refreshLevelPicker();
-
-document.getElementById('btn-lvl-prev')?.addEventListener('click', () => {
-  audio.unlock();
-  audio.playUiClick();
-  selectedStartLevel = selectedStartLevel <= 1 ? DREADNOUGHTS.length : selectedStartLevel - 1;
-  refreshLevelPicker();
-});
-
-document.getElementById('btn-lvl-next')?.addEventListener('click', () => {
-  audio.unlock();
-  audio.playUiClick();
-  selectedStartLevel = selectedStartLevel >= DREADNOUGHTS.length ? 1 : selectedStartLevel + 1;
-  refreshLevelPicker();
-});
-
 document.getElementById('btn-start')?.addEventListener('click', () => {
-  game.startNewGame(selectedStartLevel);
+  game.startNewGame(1);
   restartUridiumMusic();
 });
 document.getElementById('btn-resume')?.addEventListener('click', () => game.togglePause());
@@ -278,22 +255,8 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (game.state.phase === 'title') {
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
-      audio.unlock();
-      audio.playUiClick();
-      selectedStartLevel = selectedStartLevel <= 1 ? DREADNOUGHTS.length : selectedStartLevel - 1;
-      refreshLevelPicker();
-      return;
-    }
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-      audio.unlock();
-      audio.playUiClick();
-      selectedStartLevel = selectedStartLevel >= DREADNOUGHTS.length ? 1 : selectedStartLevel + 1;
-      refreshLevelPicker();
-      return;
-    }
     if (e.code === 'Space' || e.code === 'Enter') {
-      if (!e.repeat) { game.startNewGame(selectedStartLevel); restartUridiumMusic(); }
+      if (!e.repeat) { game.startNewGame(1); restartUridiumMusic(); }
       return;
     }
     if (e.code === 'Escape') { returnToArcade(); return; }
@@ -340,7 +303,7 @@ window.addEventListener('blur', () => {
 canvas.addEventListener('pointerdown', () => {
   audio.unlock();
   if (game.state.phase === 'title') {
-    game.startNewGame(selectedStartLevel);
+    game.startNewGame(1);
     restartUridiumMusic();
   }
 });
@@ -429,14 +392,8 @@ function pollGamepad(dt) {
   }
 
   if (game.state.phase === 'title') {
-    if (pad.justDir.left || pad.just('l1')) {
-      selectedStartLevel = selectedStartLevel <= 1 ? DREADNOUGHTS.length : selectedStartLevel - 1;
-      refreshLevelPicker();
-    } else if (pad.justDir.right || pad.just('r1')) {
-      selectedStartLevel = selectedStartLevel >= DREADNOUGHTS.length ? 1 : selectedStartLevel + 1;
-      refreshLevelPicker();
-    } else if (pad.just('a') || pad.just('start')) {
-      game.startNewGame(selectedStartLevel);
+    if (pad.just('a') || pad.just('start')) {
+      game.startNewGame(1);
       restartUridiumMusic();
     } else if (pad.just('select') || pad.just('home') || pad.just('b')) {
       returnToArcade();

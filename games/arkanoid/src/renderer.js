@@ -1407,7 +1407,7 @@ export class IsoRenderer {
 
       // Gleaming 3D chrome-plasma Energy Ball
       const bp = P.project(bx, by, BALL_Z);
-      const r = Math.max(4.5, bp.s * BALL_RADIUS * 1.15);
+      const r = Math.max(3.5, bp.s * BALL_RADIUS * 1.08);
 
       ctx.save();
       ctx.shadowColor = '#3ce8ff';
