@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#040712" />
+  <title>MISSILE COMMAND — ISO ARCADE 3D</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="arcade-shell">
+    <section id="canvas-wrap">
+      <canvas id="game-canvas" aria-label="Missile Command Playfield"></canvas>
+    </section>
+
+    <!-- Unified Classic Compact Top Arcade HUD -->
+    <header id="hud-top">
+      <div class="arcade-hud-center">
+        <div class="arcade-row-scores">
+          <div class="arcade-col">
+            <span class="arcade-label red">1UP</span>
+            <span id="hud-score" class="arcade-value">000000</span>
+          </div>
+          <div class="arcade-col">
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <span id="hud-high" class="arcade-value gold">000000</span>
+          </div>
+          <div class="arcade-col">
+            <span class="arcade-label emerald">WAVE</span>
+            <span id="hud-wave" class="arcade-value">01</span>
+          </div>
+        </div>
+
+        <div class="arcade-row-meta">
+          <div id="hud-cities" class="cities-row" aria-label="Cities"></div>
+          <span id="hud-mult" class="mult-tag">×1</span>
+          <span id="hud-alert" class="alert-tag hidden">SMART BOMB</span>
+        </div>
+      </div>
+
+      <!-- Minimal Cabinet Service Strip (Bottom-Left) -->
+      <nav class="hud-controls" aria-label="Cabinet controls">
+        <button id="btn-arcade" class="util-btn menu-link" type="button" title="Arcade Menu">MENU</button>
+        <span id="gamepad-badge" class="util-tag hidden">PAD</span>
+        <button id="btn-crt" class="util-btn" type="button" title="Toggle CRT scanlines (G)">CRT OFF</button>
+        <button id="btn-music" class="util-btn muted" type="button" title="Toggle music (M)">BGM OFF</button>
+        <button id="btn-mute" class="util-btn" type="button" title="Toggle SFX (N)">SFX ON</button>
+        <button id="btn-pause" class="util-btn" type="button" title="Pause (P)">PAUSE</button>
+      </nav>
+    </header>
+
+    <!-- Clean Minimal Attract Overlay (no level picker) -->
+    <section id="overlay-title" class="attract-overlay active">
+      <div class="attract-top">
+        <h1 class="attract-title">MISSILE <span>COMMAND</span></h1>
+      </div>
+
+      <div class="attract-bottom">
+        <button id="btn-start" class="attract-prompt" type="button">PRESS START</button>
+        <p class="attract-hint">MOUSE / TAP FIRE · ARROWS + SPACE · 1/2/3 SILOS</p>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading">PAUSED</h2>
+        <div class="arcade-actions">
+          <button id="btn-resume" class="arcade-btn primary" type="button">RESUME</button>
+          <button id="btn-restart-pause" class="arcade-btn" type="button">RESTART</button>
+          <button id="btn-pause-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading danger">THE END</h2>
+        <div class="arcade-final-scores">
+          <div>
+            <span class="arcade-label">SCORE</span>
+            <strong id="go-score" class="arcade-value big">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <strong id="go-high" class="arcade-value big gold">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label emerald">WAVE</span>
+            <strong id="go-wave" class="arcade-value big">01</strong>
+          </div>
+        </div>
+        <div class="arcade-actions">
+          <button id="btn-play-again" class="arcade-btn primary" type="button">PLAY AGAIN</button>
+          <button id="btn-go-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

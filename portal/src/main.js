@@ -120,45 +120,51 @@ class ArcadeMenuBackdrop {
     this.pedestalLights = [];
     this.stages = [];
 
-    // === 6-GAME SHOWCASE PEDESTALS ===
+    // === 7-GAME SHOWCASE PEDESTALS ===
     this.pacStage = new THREE.Group();
-    this.pacStage.position.set(-7.25, 0, 0.72);
+    this.pacStage.position.set(-7.65, 0, 0.78);
     this.buildPacShowcase(this.pacStage);
     this.scene.add(this.pacStage);
     this.stages.push(this.pacStage);
 
     this.bmStage = new THREE.Group();
-    this.bmStage.position.set(-4.35, 0, 0.0);
+    this.bmStage.position.set(-5.10, 0, 0.22);
     this.buildBomberShowcase(this.bmStage);
     this.scene.add(this.bmStage);
     this.stages.push(this.bmStage);
 
     this.arkStage = new THREE.Group();
-    this.arkStage.position.set(-1.45, 0, -0.45);
+    this.arkStage.position.set(-2.55, 0, -0.25);
     this.buildArkanoidShowcase(this.arkStage);
     this.scene.add(this.arkStage);
     this.stages.push(this.arkStage);
 
     this.astStage = new THREE.Group();
-    this.astStage.position.set(1.45, 0, -0.45);
+    this.astStage.position.set(0.0, 0, -0.45);
     this.buildAsteroidsShowcase(this.astStage);
     this.scene.add(this.astStage);
     this.stages.push(this.astStage);
 
     this.uriStage = new THREE.Group();
-    this.uriStage.position.set(4.35, 0, 0.0);
+    this.uriStage.position.set(2.55, 0, -0.25);
     this.buildUridiumShowcase(this.uriStage);
     this.scene.add(this.uriStage);
     this.stages.push(this.uriStage);
 
     this.defStage = new THREE.Group();
-    this.defStage.position.set(7.25, 0, 0.72);
+    this.defStage.position.set(5.10, 0, 0.22);
     this.buildDefenderShowcase(this.defStage);
     this.scene.add(this.defStage);
     this.stages.push(this.defStage);
 
+    this.mcStage = new THREE.Group();
+    this.mcStage.position.set(7.65, 0, 0.78);
+    this.buildMissileShowcase(this.mcStage);
+    this.scene.add(this.mcStage);
+    this.stages.push(this.mcStage);
+
     // Volumetric Selected-Pedestal Spotlight Cone (true black-to-white additive vertical gradient + soft Fresnel edge fade)
-    this.stageColors = [0xffe229, 0xff7a29, 0x3ee8ff, 0xe85cff, 0xdce9fa, 0xff9a2e];
+    this.stageColors = [0xffe229, 0xff7a29, 0x3ee8ff, 0xe85cff, 0xdce9fa, 0xff9a2e, 0x2eff8a];
     this.spotConeGeo = new THREE.ConeGeometry(2.42, 6.2, 40, 1, true);
     this.spotConeMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -674,6 +680,34 @@ class ArcadeMenuBackdrop {
     this.menuLander = lander;
   }
 
+  buildMissileShowcase(parent) {
+    this.addPedestal(parent, 0x0b4a34, 0x052418, 0x2eff8a);
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x16384f, emissive: 0x0b2638, roughness: 0.35, metalness: 0.45 });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0x2eff8a });
+    const siloMat = new THREE.MeshStandardMaterial({ color: 0x4b6884, emissive: 0x0d2233, roughness: 0.4, metalness: 0.65 });
+    const towers = [[-0.78,-0.18,0.22,0.62,0.22],[-0.50,-0.22,0.24,0.94,0.24],[-0.22,-0.14,0.20,0.56,0.20],[0.48,-0.16,0.22,0.78,0.22],[0.74,-0.22,0.22,0.48,0.22]];
+    for (const [x,z,w,h,d] of towers) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), towerMat);
+      m.position.set(x, 0.32 + h * 0.5, z);
+      parent.add(m);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(w+0.02,0.04,d+0.02), edgeMat);
+      cap.position.set(x, 0.32 + h + 0.01, z);
+      parent.add(cap);
+    }
+    const silo = new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.42,0.22,8), siloMat);
+    silo.position.set(0.12, 0.42, 0.24);
+    parent.add(silo);
+    const trail = new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.032,1.38,6), new THREE.MeshBasicMaterial({ color: 0x3ee8ff, transparent: true, opacity: 0.85 }));
+    trail.position.set(-0.08, 1.12, 0.14);
+    trail.rotation.z = 0.32;
+    parent.add(trail);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38,20,16), new THREE.MeshBasicMaterial({ color: 0x2eff8a, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }));
+    dome.position.set(-0.30, 1.72, 0.05);
+    dome.add(new THREE.Mesh(new THREE.SphereGeometry(0.18,14,12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })));
+    parent.add(dome);
+    this.menuMcDome = dome;
+  }
+
   animate(now) {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.animate);
@@ -684,7 +718,7 @@ class ArcadeMenuBackdrop {
     // Highlight selected game pedestal smoothly with elevation + spotlight intensity
     for (let i = 0; i < this.stages.length; i++) {
       const sel = i === this.selectedIndex;
-      const targetScale = sel ? 0.96 : 0.84;
+      const targetScale = sel ? 0.88 : 0.76;
       const s = THREE.MathUtils.lerp(this.stages[i].scale.x, targetScale, Math.min(1, dt * 8));
       this.stages[i].scale.setScalar(s);
 
@@ -698,7 +732,7 @@ class ArcadeMenuBackdrop {
     }
 
     // Gentle camera tracking toward selected showcase
-    const targetCamX = (this.selectedIndex - 2.5) * 0.78;
+    const targetCamX = (this.selectedIndex - 3.0) * 0.72;
     this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, Math.min(1, dt * 4.5));
     this.camera.lookAt(this.camera.position.x * 0.45, 0.72, 0);
 
@@ -765,6 +799,14 @@ class ArcadeMenuBackdrop {
       this.menuLander.position.y = 1.66 + Math.cos(this.time * 3.2) * 0.11;
       this.menuLander.rotation.y = this.time * 2.1;
     }
+    if (this.mcStage) {
+      this.mcStage.rotation.y = Math.sin(this.time * 0.52 + 2.4) * 0.28;
+    }
+    if (this.menuMcDome) {
+      const p = 0.78 + Math.abs(Math.sin(this.time * 2.8)) * 0.42;
+      this.menuMcDome.scale.setScalar(p);
+      this.menuMcDome.material.opacity = 0.42 + (1 - Math.abs(Math.sin(this.time * 2.8))) * 0.45;
+    }
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -794,6 +836,7 @@ const FALLBACK_GAMES = [
   { id: 'asteroids', num: '04', name: 'ASTEROIDS', title: 'ASTEROIDS', tileClass: 'tile-ast', nameClass: 'magenta', url: 'games/asteroids/index.html', hiScoreKey: 'iso_asteroids_3d_highscore_v1', defaultHiScore: 0, controls: 'LEFT/RIGHT ROTATE · UP THRUST · SPACE FIRE · DOWN HYPERSPACE · C CAMERA', hasModeSelector: false },
   { id: 'uridium', num: '05', name: 'URIDIUM', title: 'URIDIUM', tileClass: 'tile-uri', nameClass: 'chrome', url: 'games/uridium/index.html', hiScoreKey: 'iso_uridium_hiscore_v1', defaultHiScore: 0, controls: 'ARROWS / WASD FLY · SPACE FIRE · REVERSE TO BACKLOOP · J STICK · G CRT', hasModeSelector: false },
   { id: 'defender', num: '06', name: 'DEFENDER', title: 'DEFENDER', tileClass: 'tile-def', nameClass: 'amber', url: 'games/defender/index.html', hiScoreKey: 'iso_defender_hiscore_v1', defaultHiScore: 0, controls: 'ARROWS / WASD THRUST/TURN · SPACE FIRE · X SMART BOMB · H HYPERSPACE', hasModeSelector: false },
+  { id: 'missile', num: '07', name: 'MISSILE', title: 'MISSILE COMMAND', tileClass: 'tile-mc', nameClass: 'emerald', url: 'games/missile/index.html', hiScoreKey: 'iso_missile_hiscore_v1', defaultHiScore: 0, controls: 'MOUSE / ARROWS AIM · CLICK / SPACE FIRE · 1/2/3 SILOS · M BGM · G CRT', hasModeSelector: false },
 ];
 
 const MENU_IDLE_DEMO_SECONDS = 15;

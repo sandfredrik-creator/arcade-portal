@@ -77,5 +77,18 @@
     "defaultHiScore": 0,
     "controls": "ARROWS / WASD THRUST/TURN · SPACE FIRE · X SMART BOMB · H HYPERSPACE",
     "hasModeSelector": false
+  },
+  {
+    "id": "missile",
+    "num": "07",
+    "name": "MISSILE",
+    "title": "MISSILE COMMAND",
+    "tileClass": "tile-mc",
+    "nameClass": "emerald",
+    "url": "games/missile/index.html",
+    "hiScoreKey": "iso_missile_hiscore_v1",
+    "defaultHiScore": 0,
+    "controls": "MOUSE / ARROWS AIM · CLICK / SPACE FIRE · 1/2/3 SILOS · M BGM · G CRT",
+    "hasModeSelector": false
   }
 ]

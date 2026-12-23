@@ -13,6 +13,10 @@
   License: **CC0 1.0 Universal (Public Domain)**  
   Sources: https://kenney.nl/assets/interface-sounds and https://kenney.nl/assets/impact-sounds (lossless `.wav` mirrors via `Calinou/kenney-interface-sounds` and `link-skip-python/Grim-town-alpha`)  
   Used in Arkanoid for `brick.wav` (`glass_005.wav`), `silver.wav` (`impactMetal_medium_001.wav`), `gold.wav` (`impactMetal_heavy_001.wav`), `paddle.wav` (`impactWood_medium_001.wav`), and `wall.wav` (`impactGeneric_light_001.wav`).
+- **Kenney — Sci-Fi Sounds**  
+  License: **CC0 1.0 Universal (Public Domain)**  
+  Source: https://kenney.nl/assets/sci-fi-sounds (lossless `.wav` mirror via `Dante3830/Stella`)  
+  Used in Missile Command alongside Kenney Interface Sounds (`games/missile/assets/sfx/`): `launch.wav` (`thrusterFire_000.wav`), `explode_abm.wav` (`explosionCrunch_000.wav`), `kill_missile.wav` (`explosionCrunch_004.wav`), `city_hit.wav` (`lowFrequency_explosion_000.wav`), `smart_alert.wav` (`forceField_001.wav`), `bomber_hum.wav` (`spaceEngineSmall_002.wav`), `silo_hatch.wav` (`doorOpen_001.wav`), `empty_click.wav` (`error_004.wav`), `tally_missile.wav` (`glass_005.wav`), `tally_city.wav` (`confirmation_002.wav`), and `bonus_city.wav` (`maximize_006.wav`).
 
 ## Sprites & Game Engine
 - Custom high-resolution procedural sprite library and classic 1980 arcade rules engine written specifically for **ISO PAC-MAN 3D**.
