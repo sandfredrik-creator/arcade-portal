@@ -379,6 +379,8 @@ export class ArkanoidGame {
   _launchBall(ball) {
     ball.stuck = false;
     ball.stuckTimer = 0;
+    if (ball.trail) ball.trail.length = 0;
+    ball.trailAcc = 0;
     const ang = ball.aimAngle;
     ball.vx = Math.cos(ang) * ball.speed;
     ball.vy = Math.sin(ang) * ball.speed;
@@ -705,6 +707,8 @@ export class ArkanoidGame {
               ball.stuckTimer = 0;
               ball.vx = 0;
               ball.vy = 0;
+              if (ball.trail) ball.trail.length = 0;
+              ball.trailAcc = 0;
               this.audio.play('catch', { gain: 0.78 });
               this._spawnSparks(ball.x, vTop, 0.34, '#6bff9c', 7);
               break;

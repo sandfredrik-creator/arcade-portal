@@ -1463,7 +1463,7 @@ export class IsoRenderer {
       const by = ball.prevY !== undefined ? ball.prevY + (ball.y - ball.prevY) * alpha : ball.y;
 
       // Crisp tapered neon motion ribbon trail
-      if (ball.trail && ball.trail.length > 1) {
+      if (!ball.stuck && ball.trail && ball.trail.length > 1) {
         const bpNow = P.project(bx, by, BALL_Z);
         for (let i = 0; i < ball.trail.length; i++) {
           const t = (i + 1) / (ball.trail.length + 1);
