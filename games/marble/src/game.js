@@ -193,6 +193,7 @@ export class MarbleGame {
       if ((p1 && p1.state === 'finished') || this.courseTime > 26) {
         this.attractCourseIdx = (this.attractCourseIdx + 1) % COURSE_PALETTES.length;
         this.loadCourse(this.attractCourseIdx, { keepTimer: false, isAttract: true });
+        this.syncHud();
       }
 
       this.renderer.render(this.course, this.marbles, this.enemies, this.courseTime, dt);
@@ -302,6 +303,7 @@ export class MarbleGame {
         if (ev.marbleId === 'p1') this.input.rumble(0.45, 0.3, 95);
       } else if (ev.type === 'catapult') {
         this.audio.playCatapult();
+        this.renderer.triggerCatapult(ev.x, ev.z);
         this.renderer.spawnParticles('bumper', ev.x, ev.y, ev.z);
         if (ev.marbleId === 'p1') {
           this.showCallout('LAUNCH!', 'gold');

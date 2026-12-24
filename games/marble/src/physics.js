@@ -464,12 +464,25 @@ export function createEnemyStates(course, time = 0) {
       phase: spec.phase || idx * 1.1,
       hopPhase: 0,
       chompPhase: 0,
+      walkPhase: 0,
+      aggro: false,
+      lookX: 0,
+      lookZ: 1,
+      stepFromX: spec.x,
+      stepFromY: 0,
+      stepFromZ: spec.z,
+      stepToX: spec.x,
+      stepToY: 0,
+      stepToZ: spec.z,
+      stepFrac: 0,
       homeX: spec.x,
       homeZ: spec.z,
       marble: null,
     };
     const surf = sampleSurface(course, spec.x, spec.z, time);
     base.y = surf ? surf.h : course.maxH;
+    base.stepFromY = base.y;
+    base.stepToY = base.y;
 
     if (spec.type === 'steelie') {
       base.marble = createMarble('steelie', spec.x, spec.z, course, time);
@@ -488,6 +501,7 @@ export function stepEnemies(enemies, marbles, course, dt, time, events) {
       const m = en.marble;
       let tx = en.homeX + Math.cos(time * 1.1 + en.phase) * (en.spec.patrolRadius || 2.2) * 0.55;
       let tz = en.homeZ + Math.sin(time * 0.9 + en.phase) * (en.spec.patrolRadius || 2.2) * 0.55;
+      en.aggro = false;
 
       // Aggressive ramming if P1 is nearby & not far from home
       if (p1 && p1.state === 'active') {
@@ -496,15 +510,17 @@ export function stepEnemies(enemies, marbles, course, dt, time, events) {
         if (dPlayer < (en.spec.aggroRadius || 4.8) && dHome < (en.spec.patrolRadius || 3.2) + 2.4) {
           tx = p1.x;
           tz = p1.z;
+          en.aggro = true;
         }
       }
 
       const dx = tx - m.x;
       const dz = tz - m.z;
       const d = Math.hypot(dx, dz) || 1;
+      const push = en.aggro ? 0.68 : 0.48;
       // Convert world direction back to screen-aligned input for stepMarble
-      const wx = (dx / d) * 0.55;
-      const wz = (dz / d) * 0.55;
+      const wx = (dx / d) * push;
+      const wz = (dz / d) * push;
       const ix = (wx - wz) * Math.SQRT1_2;
       const iz = (wx + wz) * Math.SQRT1_2;
 
@@ -517,7 +533,79 @@ export function stepEnemies(enemies, marbles, course, dt, time, events) {
         resolveMarbleCollision(target, m, events);
       }
     } else if (en.type === 'muncher') {
-      en.chompPhase += dt * 7.5;
+      en.chompPhase += dt * 7.8;
+      en.walkPhase += dt * 9.5;
+      en.x += en.vx * dt;
+      en.z += en.vz * dt;
+      if (en.x < en.spec.minX) { en.x = en.spec.minX; en.vx = Math.abs(en.vx); }
+      if (en.x > en.spec.maxX) { en.x = en.spec.maxX; en.vx = -Math.abs(en.vx); }
+      if (en.z < en.spec.minZ) { en.z = en.spec.minZ; en.vz = Math.abs(en.vz); }
+      if (en.z > en.spec.maxZ) { en.z = en.spec.maxZ; en.vz = -Math.abs(en.vz); }
+      const surf = sampleSurface(course, en.x, en.z, time);
+      en.y = surf ? surf.h : en.y;
+
+      // Track Player 1 with hooded eyes when nearby!
+      if (p1 && p1.state === 'active' && Math.hypot(p1.x - en.x, p1.z - en.z) < 5.5) {
+        en.lookX = p1.x - en.x;
+        en.lookZ = p1.z - en.z;
+      } else {
+        en.lookX = en.vx;
+        en.lookZ = en.vz;
+      }
+
+      for (const m of marbles) {
+        if (m.state !== 'active' || m.invulnTimer > 0) continue;
+        const dist = Math.hypot(m.x - en.x, m.z - en.z);
+        if (dist < 0.62 && Math.abs(m.y - (en.y + MARBLE_RADIUS)) < 0.75) {
+          killMarble(m, 'muncher', events, course);
+        }
+      }
+    } else if (en.type === 'slinky') {
+      // Discrete step-by-step slinky somersault strides along the ramp/staircase!
+      const spd = (en.spec.speed || 2.4) * 0.62;
+      en.hopPhase += dt * spd;
+      const spanX = (en.spec.endX - en.spec.startX);
+      const spanZ = (en.spec.endZ - en.spec.startZ);
+      const totalDist = Math.hypot(spanX, spanZ) || 1;
+      const numSteps = Math.max(3, Math.round(totalDist / 1.15));
+      const cycle = en.hopPhase % numSteps;
+      const stepIdx = Math.floor(cycle);
+      const frac = cycle - stepIdx; // 0..1 within current somersault flip
+      const t0 = stepIdx / numSteps;
+      const t1 = Math.min(1, (stepIdx + 1) / numSteps);
+
+      en.stepFromX = en.spec.startX + spanX * t0;
+      en.stepFromZ = en.spec.startZ + spanZ * t0;
+      en.stepToX = en.spec.startX + spanX * t1;
+      en.stepToZ = en.spec.startZ + spanZ * t1;
+      const s0 = sampleSurface(course, en.stepFromX, en.stepFromZ, time);
+      const s1 = sampleSurface(course, en.stepToX, en.stepToZ, time);
+      en.stepFromY = s0 ? s0.h : en.y;
+      en.stepToY = s1 ? s1.h : en.stepFromY;
+      en.stepFrac = frac;
+
+      // Center collision position tracks landing foot during impact phase
+      const activeX = en.stepFromX + (en.stepToX - en.stepFromX) * frac;
+      const activeZ = en.stepFromZ + (en.stepToZ - en.stepFromZ) * frac;
+      const baseH = en.stepFromY + (en.stepToY - en.stepFromY) * frac;
+      const hopArc = Math.sin(frac * Math.PI);
+      en.x = activeX;
+      en.z = activeZ;
+      en.y = baseH + hopArc * 0.95;
+
+      // Slinky squashes marble when planting down on a tile
+      if (hopArc < 0.45) {
+        for (const m of marbles) {
+          if (m.state !== 'active' || m.invulnTimer > 0) continue;
+          const dist = Math.hypot(m.x - en.x, m.z - en.z);
+          if (dist < 0.56 && Math.abs(m.y - (baseH + MARBLE_RADIUS)) < 0.78) {
+            killMarble(m, 'slinky', events, course);
+          }
+        }
+      }
+    } else if (en.type === 'slug') {
+      // Iconic Marble Madness undulating toxic Acid Slug!
+      en.walkPhase += dt * 5.2;
       en.x += en.vx * dt;
       en.z += en.vz * dt;
       if (en.x < en.spec.minX) { en.x = en.spec.minX; en.vx = Math.abs(en.vx); }
@@ -530,32 +618,8 @@ export function stepEnemies(enemies, marbles, course, dt, time, events) {
       for (const m of marbles) {
         if (m.state !== 'active' || m.invulnTimer > 0) continue;
         const dist = Math.hypot(m.x - en.x, m.z - en.z);
-        if (dist < 0.62 && Math.abs(m.y - (en.y + MARBLE_RADIUS)) < 0.75) {
-          killMarble(m, 'muncher', events, course);
-        }
-      }
-    } else if (en.type === 'slinky') {
-      const spd = en.spec.speed || 2.4;
-      en.hopPhase += dt * spd;
-      const spanX = (en.spec.endX - en.spec.startX);
-      const spanZ = (en.spec.endZ - en.spec.startZ);
-      const totalDist = Math.hypot(spanX, spanZ) || 1;
-      const progress = ((en.hopPhase * 0.45) % totalDist) / totalDist;
-      en.x = en.spec.startX + spanX * progress;
-      en.z = en.spec.startZ + spanZ * progress;
-      const surf = sampleSurface(course, en.x, en.z, time);
-      const baseH = surf ? surf.h : en.y;
-      const hopArc = Math.abs(Math.sin(en.hopPhase * Math.PI));
-      en.y = baseH + hopArc * 0.95;
-
-      // Slinky squashes marble when near the ground
-      if (hopArc < 0.42) {
-        for (const m of marbles) {
-          if (m.state !== 'active' || m.invulnTimer > 0) continue;
-          const dist = Math.hypot(m.x - en.x, m.z - en.z);
-          if (dist < 0.56 && Math.abs(m.y - (baseH + MARBLE_RADIUS)) < 0.75) {
-            killMarble(m, 'slinky', events, course);
-          }
+        if (dist < 0.58 && Math.abs(m.y - (en.y + MARBLE_RADIUS)) < 0.65) {
+          killMarble(m, 'acid', events, course);
         }
       }
     } else if (en.type === 'hammer') {
@@ -628,10 +692,10 @@ export function computeAiInput(marble, course, enemies, time, skill = 0.88) {
     }
   }
 
-  // Gentle obstacle avoidance for munchers/acid
+  // Gentle obstacle avoidance for munchers/slinkies/slugs
   let avoidX = 0, avoidZ = 0;
   for (const en of enemies) {
-    if (en.type === 'muncher' || en.type === 'slinky') {
+    if (en.type === 'muncher' || en.type === 'slinky' || en.type === 'slug') {
       const ex = marble.x - en.x;
       const ez = marble.z - en.z;
       const ed = Math.hypot(ex, ez);

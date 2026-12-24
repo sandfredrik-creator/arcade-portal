@@ -387,6 +387,7 @@ function buildCourse2() {
   b.paintType(15, 25, 15, 25, ARROW_NX);
   b.addCheckpoint(19.0, 25.0);
   b.addEnemy({ type: 'steelie', x: 16.0, z: 25.5, patrolRadius: 3.0, aggroRadius: 5.0 });
+  b.addEnemy({ type: 'slug', x: 14.2, z: 24.0, vx: 1.35, vz: 0, minX: 13.6, maxX: 18.2, minZ: 23.6, maxZ: 24.4 });
 
   // Sweeping ICE RAMP chute (-X then +Z)
   b.fillRampX(7, 23, 12, 26, 9.2, 10.6, ICE); // slopes DOWN toward -X!
@@ -452,6 +453,7 @@ function buildCourse3() {
   b.paintType(14, 15, 15, 15, ACID);
   b.addEnemy({ type: 'hammer', x: 13.5, z: 15.6, axis: 'z', range: 2.6, speed: 2.4, phase: 0 });
   b.addEnemy({ type: 'hammer', x: 16.5, z: 18.4, axis: 'z', range: 2.6, speed: 2.6, phase: Math.PI });
+  b.addEnemy({ type: 'slug', x: 12.2, z: 18.8, vx: 1.4, vz: 0, minX: 11.6, maxX: 17.6, minZ: 18.4, maxZ: 19.2 });
 
   // Catapult Launch Pad!
   b.fillFlat(19, 15, 22, 19, 15.8);
@@ -639,7 +641,7 @@ function buildCourse5() {
   b.addCheckpoint(7.5, 26.5);
   b.fillFlat(6, 30, 8, 33, 10.6);
   for (let z = 30; z <= 33; z++) {
-    b.paintType(6, z, 8, z, VANISH, { vanishPhase: (z - 30) * 0.4, vanishPeriod: 4.6, vanishDuty: 0.68 });
+    b.paintType(6, z, 8, z, VANISH, { vanishPhase: (z - 30) * 0.12, vanishPeriod: 5.0, vanishDuty: 0.74 });
   }
 
   // Final downward bowl to Goal
@@ -698,7 +700,7 @@ function buildCourse6() {
   b.addCheckpoint(19.0, 18.0);
   b.fillFlat(21, 17, 24, 19, 17.6);
   for (let x = 21; x <= 24; x++) {
-    b.paintType(x, 17, x, 19, VANISH, { vanishPhase: (x - 21) * 0.45, vanishPeriod: 4.4, vanishDuty: 0.65 });
+    b.paintType(x, 17, x, 19, VANISH, { vanishPhase: (x - 21) * 0.14, vanishPeriod: 5.0, vanishDuty: 0.72 });
   }
 
   // Far East Catapult Tower
@@ -714,6 +716,7 @@ function buildCourse6() {
   b.paintType(19, 32, 20, 33, ACID);
   b.addEnemy({ type: 'steelie', x: 20.0, z: 30.0, patrolRadius: 3.2, aggroRadius: 5.5 });
   b.addEnemy({ type: 'muncher', x: 22.0, z: 33.0, vx: -2.6, vz: 0, minX: 17.6, maxX: 24.4, minZ: 28.8, maxZ: 33.4 });
+  b.addEnemy({ type: 'slug', x: 18.6, z: 31.2, vx: 1.5, vz: 0, minX: 17.6, maxX: 23.8, minZ: 30.8, maxZ: 31.6 });
 
   // Slinky Ice Chute (-X)
   b.fillBowlX(9, 28, 16, 32, 12.2, 15.8, 0.65, ICE);
@@ -776,20 +779,49 @@ export function getWaveDelta(x, z, weight, time) {
   return Math.sin(time * 2.8 - (x * 0.52 + z * 0.58)) * 0.44 * weight;
 }
 
+function smoothstep(t) {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+}
+
+// Smooth mechanical retracting bridge state (zero binary flicker!)
+// Returns { solid, extend (0..1), warnGlow (0..1), warning }
 export function getVanishState(tile, time) {
-  if (!tile || tile.type !== VANISH) return { solid: true, opacity: 1, warning: false };
-  const period = tile.vanishPeriod || 4.6;
-  const duty = tile.vanishDuty || 0.64;
+  if (!tile || tile.type !== VANISH) {
+    return { solid: true, extend: 1, warnGlow: 0, warning: false, opacity: 1 };
+  }
+  const period = tile.vanishPeriod || 5.0;
+  const duty = tile.vanishDuty || 0.72;
   const phase = ((time + (tile.vanishPhase || 0)) % period + period) % period;
   const solidDur = period * duty;
-  if (phase < solidDur - 0.72) {
-    return { solid: true, opacity: 1.0, warning: false };
+  const warnDur = 0.68;
+  const retractDur = 0.36;
+  const extendDur = 0.34;
+
+  // 1. Rising smoothly back into solid lock (0 -> extendDur)
+  if (phase < extendDur) {
+    const k = smoothstep(phase / extendDur);
+    return { solid: k >= 0.42, extend: k, warnGlow: 0, warning: false, opacity: 1 };
   }
+  // 2. Fully locked solid
+  if (phase < solidDur - warnDur) {
+    return { solid: true, extend: 1, warnGlow: 0, warning: false, opacity: 1 };
+  }
+  // 3. Smooth amber warning glow + subtle pre-retract dip (no strobe flicker!)
   if (phase < solidDur) {
-    const blink = Math.sin(phase * 34) > 0 ? 0.92 : 0.32;
-    return { solid: true, opacity: blink, warning: true };
+    const t = (phase - (solidDur - warnDur)) / warnDur;
+    const warnGlow = smoothstep(t) * (0.65 + 0.35 * Math.sin(t * Math.PI * 2));
+    const extend = 1.0 - 0.08 * smoothstep(t);
+    return { solid: true, extend, warnGlow, warning: true, opacity: 1 };
   }
-  return { solid: false, opacity: 0.08, warning: false };
+  // 4. Smoothly retracting downward into its architectural socket
+  if (phase < solidDur + retractDur) {
+    const t = (phase - solidDur) / retractDur;
+    const k = 1 - smoothstep(t);
+    return { solid: k >= 0.38, extend: k * 0.92, warnGlow: k * 0.8, warning: true, opacity: 1 };
+  }
+  // 5. Fully retracted (open chasm!)
+  return { solid: false, extend: 0, warnGlow: 0, warning: false, opacity: 0 };
 }
 
 export function getTileCornersAtTime(tile, time) {
