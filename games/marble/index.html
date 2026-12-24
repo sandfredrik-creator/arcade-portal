@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#071a2b" />
+  <title>MARBLE MADNESS — ISO ARCADE 3D</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="arcade-shell">
+    <section id="canvas-wrap">
+      <canvas id="game-canvas" aria-label="Marble Madness Isometric 3D Course"></canvas>
+    </section>
+
+    <!-- Standalone CRT Overlay (hidden when embedded in Portal) -->
+    <div class="cabinet-crt-overlay" aria-hidden="true"></div>
+
+    <!-- Unified Classic Compact Top Arcade HUD -->
+    <header id="hud-top">
+      <div class="arcade-hud-center">
+        <div class="arcade-row-scores">
+          <div class="arcade-col">
+            <span class="arcade-label sky">1UP</span>
+            <span id="hud-score" class="arcade-value">000000</span>
+          </div>
+          <div class="arcade-col">
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <span id="hud-high" class="arcade-value gold">000000</span>
+          </div>
+          <div class="arcade-col">
+            <span class="arcade-label coral">TIME</span>
+            <span id="hud-time" class="arcade-value time">60</span>
+          </div>
+        </div>
+
+        <div class="arcade-row-meta">
+          <span id="hud-race" class="race-tag">R1 · PRACTICE</span>
+          <span id="hud-mode" class="mode-tag">1P CLASSIC</span>
+          <span id="hud-callout" class="callout-tag hidden"></span>
+        </div>
+      </div>
+
+      <!-- Minimal Cabinet Service Strip (Bottom-Left) -->
+      <nav class="hud-controls" aria-label="Cabinet controls">
+        <button id="btn-arcade" class="util-btn menu-link" type="button" title="Arcade Menu">MENU</button>
+        <span id="gamepad-badge" class="util-tag hidden">PAD</span>
+        <button id="btn-cam" class="util-btn" type="button" title="Cycle Camera Zoom (C)">CAM CLASSIC</button>
+        <button id="btn-lock" class="util-btn" type="button" title="Pointer Lock Trackball (L)">LOCK</button>
+        <button id="btn-crt" class="util-btn" type="button" title="Toggle CRT scanlines (G)">CRT OFF</button>
+        <button id="btn-music" class="util-btn" type="button" title="Toggle music (M)">BGM ON</button>
+        <button id="btn-mute" class="util-btn" type="button" title="Toggle SFX (N)">SFX ON</button>
+        <button id="btn-pause" class="util-btn" type="button" title="Pause (P)">PAUSE</button>
+      </nav>
+    </header>
+
+    <!-- Touch Virtual Trackball Pad (visible on touch devices) -->
+    <div id="trackball-pad" class="trackball-pad" aria-label="Virtual Trackball">
+      <div id="trackball-sphere" class="trackball-sphere"></div>
+      <span class="trackball-label">TRACKBALL</span>
+    </div>
+
+    <!-- Course Intro Banner -->
+    <div id="course-banner" class="course-banner" aria-live="polite">
+      <div id="banner-title" class="banner-title">RACE 1 · PRACTICE</div>
+      <div id="banner-sub" class="banner-sub">MASTER THE TRACKBALL</div>
+      <div id="banner-status" class="banner-status">READY...</div>
+    </div>
+
+    <!-- Clean Minimal Attract Overlay (no course picker per cabinet rules) -->
+    <section id="overlay-title" class="attract-overlay active">
+      <div class="attract-top">
+        <h1 class="attract-title">MARBLE <span>MADNESS</span></h1>
+        <p class="attract-sub">6 ESCHER RACES · 1984 ARCADE TRIBUTE</p>
+      </div>
+
+      <div class="attract-bottom">
+        <button id="btn-start" class="attract-prompt" type="button">PRESS START</button>
+        <p class="attract-hint">DRAG / FLICK TRACKBALL · WASD / ARROWS · GAMEPAD · L POINTER LOCK</p>
+      </div>
+    </section>
+
+    <!-- Course Clear Tally Overlay -->
+    <section id="overlay-clear" class="overlay">
+      <div class="arcade-screen">
+        <h2 id="clear-heading" class="arcade-heading sky">RACE 1 CLEAR!</h2>
+        <div class="tally-list">
+          <div class="tally-row"><span>TIME BONUS</span><strong id="clear-time-bonus">+0</strong></div>
+          <div class="tally-row"><span>COURSE BONUS</span><strong id="clear-course-bonus">+1000</strong></div>
+          <div id="clear-clean-row" class="tally-row gold hidden"><span>CLEAN RUN</span><strong id="clear-clean-bonus">+2000</strong></div>
+          <div id="clear-rival-row" class="tally-row emerald hidden"><span>1ST PLACE RIVAL</span><strong id="clear-rival-bonus">+1500 &amp; +5s</strong></div>
+        </div>
+        <p id="clear-next" class="tally-next">NEXT: BEGINNER</p>
+        <div class="arcade-actions">
+          <button id="btn-continue" class="arcade-btn primary" type="button">CONTINUE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading">PAUSED</h2>
+        <div class="arcade-actions">
+          <button id="btn-resume" class="arcade-btn primary" type="button">RESUME</button>
+          <button id="btn-restart-pause" class="arcade-btn" type="button">RESTART</button>
+          <button id="btn-pause-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading danger">TIME UP</h2>
+        <div class="arcade-final-scores">
+          <div>
+            <span class="arcade-label">SCORE</span>
+            <strong id="go-score" class="arcade-value big">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <strong id="go-high" class="arcade-value big gold">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label sky">RACE</span>
+            <strong id="go-race" class="arcade-value big">1 · PRACTICE</strong>
+          </div>
+        </div>
+        <div class="arcade-actions">
+          <button id="btn-play-again" class="arcade-btn primary" type="button">PLAY AGAIN</button>
+          <button id="btn-go-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory Overlay (Beating Course 6 Ultimate!) -->
+    <section id="overlay-victory" class="overlay">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading gold">ULTIMATE CHAMPION!</h2>
+        <p class="victory-sub">ALL 6 MARBLE MADNESS RACES CONQUERED</p>
+        <div class="arcade-final-scores">
+          <div>
+            <span class="arcade-label">FINAL SCORE</span>
+            <strong id="vic-score" class="arcade-value big">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <strong id="vic-high" class="arcade-value big gold">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label sky">FALLS</span>
+            <strong id="vic-deaths" class="arcade-value big">0</strong>
+          </div>
+        </div>
+        <div class="arcade-actions">
+          <button id="btn-vic-again" class="arcade-btn primary" type="button">PLAY AGAIN</button>
+          <button id="btn-vic-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

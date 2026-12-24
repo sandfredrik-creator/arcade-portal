@@ -90,5 +90,19 @@
     "defaultHiScore": 0,
     "controls": "MOUSE / ARROWS AIM · CLICK / SPACE FIRE · 1/2/3 SILOS · M BGM · G CRT",
     "hasModeSelector": false
+  },
+  {
+    "id": "marble",
+    "num": "08",
+    "name": "MARBLE",
+    "title": "MARBLE MADNESS",
+    "tileClass": "tile-mm",
+    "nameClass": "teal",
+    "url": "games/marble/index.html",
+    "hiScoreKey": "iso_marble_hiscore_v1",
+    "defaultHiScore": 0,
+    "controls": "DRAG / FLICK TRACKBALL · WASD / ARROWS · C CAM · L LOCK · G CRT",
+    "hasModeSelector": true,
+    "modes": ["1p", "ai"]
   }
 ]

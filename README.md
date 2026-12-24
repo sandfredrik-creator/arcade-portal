@@ -24,6 +24,11 @@ A cross-platform **Isometric 3D WebGL Arcade Suite** featuring **Pac-Man 3D**, *
 - **Authentic 1986 Taito Arcade Tribute**: Pilot the Vaus spacecraft across 12 classic 11-column rounds in tilted 3D isometric perspective (`VIEW: TILT` / `VIEW: ISO`), catch all 7 original capsules (`S`, `C`, `E`, `L`, `D`, `B`, `P`), battle geometric enemies, and escape through the Break Warp!
 - Includes desktop mouse/keyboard controls, mobile/iPad bottom Glide Pad + Launch/Fire button, 17 CC0 WAV sound effects, and a one-click **`← ARCADE MENU`** button to return to the portal anytime.
 
+### 08. MARBLE MADNESS
+- **Faithful 1984 Atari Games Isometric Tribute**: Race across all **6 iconic Escher courses** (**Practice**, **Beginner**, **Intermediate**, **Aerial**, **Silly**, and **Ultimate**) with authentic countdown timer carryover, glossy quaternion-spinning 3D marbles, projected contact shadows, and dynamic 3D hazards (undulating floor waves, acid pools, steelies, marble munchers, hopping slinkies, sweeping piston hammers, catapult leaps, vacuum funnels, pinball bumpers, and vanishing bridges).
+- **1P Classic & VS AI Red Marble Race**: Play solo against the clock or race an AI Red Marble for the **1st-Place +5s & +1,500 pt bonus**.
+- **Hybrid Trackball Controls & YM2151-Inspired FM Audio**: Drag/flick mouse trackball (with optional `L` pointer lock), screen-aligned Arrows/WASD, Touch Virtual Trackball Pad on iPad/Phone, and Gamepad analog + dual-rumble, paired with 6 original FM-synth course themes, velocity-mapped rolling hum, and crisp procedural arcade SFX.
+
 ### Shared Features Across Both Games
 - **6 Thematic 3D Maze Worlds**: Automatically progress across stages or cycle live anytime (`T` / `X` / `THEME`): **Neon Arcade**, **Brick World (LEGO)** with embossed 3D studs, **Arctic Snow**, **Jungle Temple**, **Cyber Station (Sci-Fi)**, and **Lava Fortress (Volcano)**.
 - **Cross-Platform Controls**: Keyboard (Arrows/WASD), Touch (Swipe/Drag + Quick Tap + Virtual Joystick & Action Buttons), and Plug-and-Play Gamepad / Joystick with dual-rumble haptics.
