@@ -120,57 +120,63 @@ class ArcadeMenuBackdrop {
     this.pedestalLights = [];
     this.stages = [];
 
-    // === 8-GAME SHOWCASE PEDESTALS ===
+    // === 9-GAME SHOWCASE PEDESTALS ===
     this.pacStage = new THREE.Group();
-    this.pacStage.position.set(-8.40, 0, 0.92);
+    this.pacStage.position.set(-8.32, 0, 0.96);
     this.buildPacShowcase(this.pacStage);
     this.scene.add(this.pacStage);
     this.stages.push(this.pacStage);
 
     this.bmStage = new THREE.Group();
-    this.bmStage.position.set(-6.00, 0, 0.34);
+    this.bmStage.position.set(-6.24, 0, 0.42);
     this.buildBomberShowcase(this.bmStage);
     this.scene.add(this.bmStage);
     this.stages.push(this.bmStage);
 
     this.arkStage = new THREE.Group();
-    this.arkStage.position.set(-3.60, 0, -0.14);
+    this.arkStage.position.set(-4.16, 0, -0.02);
     this.buildArkanoidShowcase(this.arkStage);
     this.scene.add(this.arkStage);
     this.stages.push(this.arkStage);
 
     this.astStage = new THREE.Group();
-    this.astStage.position.set(-1.20, 0, -0.44);
+    this.astStage.position.set(-2.08, 0, -0.34);
     this.buildAsteroidsShowcase(this.astStage);
     this.scene.add(this.astStage);
     this.stages.push(this.astStage);
 
     this.uriStage = new THREE.Group();
-    this.uriStage.position.set(1.20, 0, -0.44);
+    this.uriStage.position.set(0.0, 0, -0.46);
     this.buildUridiumShowcase(this.uriStage);
     this.scene.add(this.uriStage);
     this.stages.push(this.uriStage);
 
     this.defStage = new THREE.Group();
-    this.defStage.position.set(3.60, 0, -0.14);
+    this.defStage.position.set(2.08, 0, -0.34);
     this.buildDefenderShowcase(this.defStage);
     this.scene.add(this.defStage);
     this.stages.push(this.defStage);
 
     this.mcStage = new THREE.Group();
-    this.mcStage.position.set(6.00, 0, 0.34);
+    this.mcStage.position.set(4.16, 0, -0.02);
     this.buildMissileShowcase(this.mcStage);
     this.scene.add(this.mcStage);
     this.stages.push(this.mcStage);
 
     this.mmStage = new THREE.Group();
-    this.mmStage.position.set(8.40, 0, 0.92);
+    this.mmStage.position.set(6.24, 0, 0.42);
     this.buildMarbleShowcase(this.mmStage);
     this.scene.add(this.mmStage);
     this.stages.push(this.mmStage);
 
+    this.siStage = new THREE.Group();
+    this.siStage.position.set(8.32, 0, 0.96);
+    this.buildInvadersShowcase(this.siStage);
+    this.scene.add(this.siStage);
+    this.stages.push(this.siStage);
+
     // Volumetric Selected-Pedestal Spotlight Cone (true black-to-white additive vertical gradient + soft Fresnel edge fade)
-    this.stageColors = [0xffe229, 0xff7a29, 0x3ee8ff, 0xe85cff, 0xdce9fa, 0xff9a2e, 0x2eff8a, 0x4fe3d4];
+    this.stageColors = [0xffe229, 0xff7a29, 0x3ee8ff, 0xe85cff, 0xdce9fa, 0xff9a2e, 0x2eff8a, 0x4fe3d4, 0x4bff72];
     this.spotConeGeo = new THREE.ConeGeometry(2.42, 6.2, 40, 1, true);
     this.spotConeMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -232,9 +238,9 @@ class ArcadeMenuBackdrop {
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
-      const fit = aspect < 1.72 ? 1.72 / Math.max(aspect, 0.72) : 1.0;
-      this.camera.position.y = 7.2 * Math.min(1.55, fit);
-      this.camera.position.z = 19.2 * Math.min(1.65, fit);
+      const fit = aspect < 1.78 ? 1.78 / Math.max(aspect, 0.72) : 1.0;
+      this.camera.position.y = 7.6 * Math.min(1.55, fit);
+      this.camera.position.z = 21.2 * Math.min(1.65, fit);
     };
     window.addEventListener('resize', this.onResize);
     this.onResize();
@@ -758,6 +764,54 @@ class ArcadeMenuBackdrop {
     this.menuMarbleRed = redMarble;
   }
 
+  buildInvadersShowcase(parent) {
+    this.addPedestal(parent, 0x0b4222, 0x052110, 0x4bff72);
+
+    // Sculpted 3D Voxel Crab Invader hovering above the pedestal!
+    const crabGroup = new THREE.Group();
+    const crabMat = new THREE.MeshStandardMaterial({ color: 0x2de8ff, emissive: 0x0a5a75, roughness: 0.22, metalness: 0.5 });
+    const rows = [
+      '..#.....#..',
+      '...#...#...',
+      '..#######..',
+      '.##.###.##.',
+      '###########',
+      '#.#######.#',
+      '#.#.....#.#',
+      '...##.##...',
+    ];
+    const vs = 0.092;
+    const vGeo = new THREE.BoxGeometry(vs * 0.92, vs * 0.92, 0.22);
+    for (let r = 0; r < rows.length; r++) {
+      for (let c = 0; c < rows[r].length; c++) {
+        if (rows[r][c] !== '#') continue;
+        const m = new THREE.Mesh(vGeo, crabMat);
+        m.position.set((c - 5) * vs, (7 - r) * vs, 0);
+        crabGroup.add(m);
+      }
+    }
+    crabGroup.position.set(0, 1.32, -0.14);
+    parent.add(crabGroup);
+    this.menuInvader = crabGroup;
+
+    // Mini armored green defense cannon at front
+    const cannonMat = new THREE.MeshStandardMaterial({ color: 0x4bff72, emissive: 0x0d5c24, roughness: 0.25, metalness: 0.45 });
+    const cannon = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.18, 0.34), cannonMat);
+    cannon.position.set(0, 0.40, 0.44);
+    const turret = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.22), cannonMat);
+    turret.position.set(0, 0.55, 0.42);
+    parent.add(cannon, turret);
+
+    // Rising neon cyan laser bolt!
+    const bolt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 0.34, 8),
+      new THREE.MeshBasicMaterial({ color: 0x8efaff })
+    );
+    bolt.position.set(0, 0.92, 0.20);
+    parent.add(bolt);
+    this.menuInvaderBolt = bolt;
+  }
+
   animate(now) {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.animate);
@@ -782,7 +836,7 @@ class ArcadeMenuBackdrop {
     }
 
     // Gentle camera tracking toward selected showcase
-    const targetCamX = (this.selectedIndex - 3.5) * 0.68;
+    const targetCamX = (this.selectedIndex - 4.0) * 0.72;
     this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, Math.min(1, dt * 4.5));
     this.camera.lookAt(this.camera.position.x * 0.45, 0.72, 0);
 
@@ -867,6 +921,18 @@ class ArcadeMenuBackdrop {
       const t2 = Math.cos(this.time * 2.1);
       this.menuMarbleRed.position.set(0.12 + t2 * 0.36, 1.18 + Math.abs(Math.sin(this.time * 4.2)) * 0.14, -0.35 + t2 * 0.24);
     }
+    if (this.siStage) {
+      this.siStage.rotation.y = Math.sin(this.time * 0.52 + 1.1) * 0.28;
+    }
+    if (this.menuInvader) {
+      this.menuInvader.position.y = 1.32 + Math.sin(this.time * 4.5) * 0.09;
+      this.menuInvader.position.x = Math.sin(this.time * 2.2) * 0.22;
+    }
+    if (this.menuInvaderBolt) {
+      const bt = (this.time * 1.6) % 1;
+      this.menuInvaderBolt.position.y = 0.68 + bt * 0.85;
+      this.menuInvaderBolt.position.z = 0.38 - bt * 0.42;
+    }
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -898,6 +964,7 @@ const FALLBACK_GAMES = [
   { id: 'defender', num: '06', name: 'DEFENDER', title: 'DEFENDER', tileClass: 'tile-def', nameClass: 'amber', url: 'games/defender/index.html', hiScoreKey: 'iso_defender_hiscore_v1', defaultHiScore: 0, controls: 'ARROWS / WASD THRUST/TURN · SPACE FIRE · X SMART BOMB · H HYPERSPACE', hasModeSelector: false },
   { id: 'missile', num: '07', name: 'MISSILE', title: 'MISSILE COMMAND', tileClass: 'tile-mc', nameClass: 'emerald', url: 'games/missile/index.html', hiScoreKey: 'iso_missile_hiscore_v1', defaultHiScore: 0, controls: 'MOUSE / ARROWS AIM · CLICK / SPACE FIRE · 1/2/3 SILOS · M BGM · G CRT', hasModeSelector: false },
   { id: 'marble', num: '08', name: 'MARBLE', title: 'MARBLE MADNESS', tileClass: 'tile-mm', nameClass: 'teal', url: 'games/marble/index.html', hiScoreKey: 'iso_marble_hiscore_v1', defaultHiScore: 0, controls: 'DRAG / FLICK TRACKBALL · WASD / ARROWS · C CAM · L LOCK · G CRT', hasModeSelector: true, modes: ['1p', 'ai'] },
+  { id: 'invaders', num: '09', name: 'INVADERS', title: 'SPACE INVADERS', tileClass: 'tile-si', nameClass: 'lime', url: 'games/invaders/index.html', hiScoreKey: 'iso_invaders_hiscore_v1', defaultHiScore: 0, controls: 'MOUSE / ARROWS MOVE · CLICK / SPACE FIRE · V VIEW · M BGM · G CRT', hasModeSelector: false },
 ];
 
 const MENU_IDLE_DEMO_SECONDS = 15;
@@ -1193,7 +1260,7 @@ class ArcadeLauncher {
       } else if (k === 'arrowright' || k === 'arrowdown' || k === 'd' || k === 's') {
         this.selectedIndex = (this.selectedIndex + 1) % this.games.length;
         this.syncMenuSelection(true);
-      } else if (['1', '2', '3', '4', '5', '6', '7', '8'].includes(k)) {
+      } else if (['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(k)) {
         if (cur?.id === 'bomberman' && ['1', '2', '3'].includes(k)) {
           this.bombermanAiCount = parseInt(k, 10);
           this.syncMenuSelection(true);

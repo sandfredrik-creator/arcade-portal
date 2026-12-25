@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#030612" />
+  <title>SPACE INVADERS — ISO ARCADE 3D</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="arcade-shell">
+    <section id="canvas-wrap">
+      <canvas id="game-canvas" aria-label="Space Invaders 3D Tilted Playfield"></canvas>
+    </section>
+
+    <!-- Floating Score Popups -->
+    <div id="popup-layer" class="popup-layer" aria-hidden="true"></div>
+
+    <!-- Standalone CRT Overlay (Portal renders its own when embedded) -->
+    <div class="cabinet-crt-overlay" aria-hidden="true"></div>
+
+    <!-- Unified Classic Centered Top Arcade HUD -->
+    <header id="hud-top">
+      <div class="arcade-hud-center">
+        <div class="arcade-row-scores">
+          <div class="arcade-col">
+            <span class="arcade-label lime">1UP</span>
+            <span id="hud-score" class="arcade-value">000000</span>
+          </div>
+          <div class="arcade-col">
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <span id="hud-high" class="arcade-value gold">000000</span>
+          </div>
+          <div class="arcade-col">
+            <span class="arcade-label pink">WAVE</span>
+            <span id="hud-wave" class="arcade-value">01</span>
+          </div>
+        </div>
+
+        <div class="arcade-row-meta">
+          <div id="hud-lives" class="lives-row" aria-label="Lives"></div>
+        </div>
+      </div>
+
+      <!-- Minimal Cabinet Service Strip (Bottom-Left) -->
+      <nav class="hud-controls" aria-label="Cabinet controls">
+        <button id="btn-arcade" class="util-btn menu-link" type="button" title="Arcade Menu">MENU</button>
+        <span id="gamepad-badge" class="util-tag hidden">PAD</span>
+        <button id="btn-cam" class="util-btn" type="button" title="Toggle TILT / ISO View (V)">TILT</button>
+        <button id="btn-crt" class="util-btn" type="button" title="Toggle CRT scanlines (G)">CRT OFF</button>
+        <button id="btn-music" class="util-btn" type="button" title="Toggle march bass (M)">BGM ON</button>
+        <button id="btn-mute" class="util-btn" type="button" title="Toggle SFX (N)">SFX ON</button>
+        <button id="btn-pause" class="util-btn" type="button" title="Pause (P)">PAUSE</button>
+      </nav>
+    </header>
+
+    <!-- Wave Intro Banner -->
+    <div id="wave-banner" class="wave-banner" aria-live="polite">
+      <div id="banner-title" class="banner-title">WAVE 01</div>
+      <div id="banner-sub" class="banner-sub">DEFEND THE SECTOR</div>
+    </div>
+
+    <!-- Clean Minimal Attract Overlay (no wave picker per cabinet rules) -->
+    <section id="overlay-title" class="attract-overlay active">
+      <div class="attract-top">
+        <h1 class="attract-title">SPACE <span>INVADERS</span></h1>
+        <p class="attract-sub">30 · 20 · 10 · ? MYSTERY UFO</p>
+      </div>
+
+      <div class="attract-bottom">
+        <button id="btn-start" class="attract-prompt" type="button">PRESS START</button>
+        <p class="attract-hint">MOUSE / ARROWS MOVE · CLICK / SPACE FIRE · V VIEW · G CRT</p>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading">PAUSED</h2>
+        <div class="arcade-actions">
+          <button id="btn-resume" class="arcade-btn primary" type="button">RESUME</button>
+          <button id="btn-restart-pause" class="arcade-btn" type="button">RESTART</button>
+          <button id="btn-pause-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading danger">GAME OVER</h2>
+        <div class="arcade-final-scores">
+          <div>
+            <span class="arcade-label">SCORE</span>
+            <strong id="go-score" class="arcade-value big">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label gold">HIGH SCORE</span>
+            <strong id="go-high" class="arcade-value big gold">000000</strong>
+          </div>
+          <div>
+            <span class="arcade-label pink">WAVE</span>
+            <strong id="go-wave" class="arcade-value big">01</strong>
+          </div>
+        </div>
+        <div class="arcade-actions">
+          <button id="btn-play-again" class="arcade-btn primary" type="button">PLAY AGAIN</button>
+          <button id="btn-go-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ergonomic Touch Dock (Touch Devices Only, matching Arkanoid!) -->
+    <footer id="touch-dock" aria-label="Touch Controls">
+      <div id="glide-pad" role="slider" aria-label="Slide to move laser cannon">
+        <div class="glide-track"></div>
+        <div class="glide-label">◄ &nbsp; CANNON &nbsp; ►</div>
+      </div>
+      <button id="btn-touch-fire" class="touch-action-btn" type="button" aria-label="Fire Laser">
+        <span>FIRE</span>
+      </button>
+    </footer>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

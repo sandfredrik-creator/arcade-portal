@@ -29,6 +29,10 @@ A cross-platform **Isometric 3D WebGL Arcade Suite** featuring **Pac-Man 3D**, *
 - **1P Classic & VS AI Red Marble Race**: Play solo against the clock or race an AI Red Marble for the **1st-Place +5s & +1,500 pt bonus**.
 - **Hybrid Trackball Controls & YM2151-Inspired FM Audio**: Drag/flick mouse trackball (with optional `L` pointer lock), screen-aligned Arrows/WASD, Touch Virtual Trackball Pad on iPad/Phone, and Gamepad analog + dual-rumble, paired with 6 original FM-synth course themes, velocity-mapped rolling hum, and crisp procedural arcade SFX.
 
+### 09. SPACE INVADERS
+- **Hyper-Polished Tilted Isometric 3D Tribute**: Uses Arkanoid's signature player-tilted 3D perspective (`V` toggles `TILT` / `ISO` angle) over an orbital chrome-railed battle deck with 3D starfield parallax.
+- **Authentic 1978 Taito Mechanics in Full 3D**: 55 sculpted 2-frame 3D voxel invaders (Squid `30`, Crab `20`, Octopus `10`), 4 destructible 3D emerald voxel bunker shields that erode brick-by-brick, Mystery UFO saucer with the authentic 15-shot score table, 3 distinct alien bolt types (Rolling, Plunger, Squiggly) with mid-air interception, and the escalating 4-note heartbeat march bass.
+
 ### Shared Features Across Both Games
 - **6 Thematic 3D Maze Worlds**: Automatically progress across stages or cycle live anytime (`T` / `X` / `THEME`): **Neon Arcade**, **Brick World (LEGO)** with embossed 3D studs, **Arctic Snow**, **Jungle Temple**, **Cyber Station (Sci-Fi)**, and **Lava Fortress (Volcano)**.
 - **Cross-Platform Controls**: Keyboard (Arrows/WASD), Touch (Swipe/Drag + Quick Tap + Virtual Joystick & Action Buttons), and Plug-and-Play Gamepad / Joystick with dual-rumble haptics.
