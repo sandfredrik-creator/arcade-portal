@@ -32,10 +32,13 @@ export const INVADER_TYPES = {
   squid: {
     id: 'squid',
     points: 30,
-    color: 0xff46b8,
-    emissive: 0x6e0a4a,
-    accent: 0xffb3e6,
-    voxelSize: 0.072,
+    color: 0xff3cb0,
+    armorDark: 0x5c114a,
+    emissive: 0x54083a,
+    accent: 0xffa8e8,
+    eyeColor: 0xffe84d,
+    voxelSize: 0.076,
+    eyes: [[3, 2], [3, 5]], // exact eye cutout coordinates (row, col)
     frames: [
       [
         '...##...',
@@ -62,10 +65,13 @@ export const INVADER_TYPES = {
   crab: {
     id: 'crab',
     points: 20,
-    color: 0x2de8ff,
-    emissive: 0x085c75,
-    accent: 0xb8f9ff,
-    voxelSize: 0.066,
+    color: 0x1ee6ff,
+    armorDark: 0x0c3d69,
+    emissive: 0x064863,
+    accent: 0xc2fbff,
+    eyeColor: 0xff4560,
+    voxelSize: 0.068,
+    eyes: [[3, 3], [3, 7]],
     frames: [
       [
         '..#.....#..',
@@ -92,10 +98,13 @@ export const INVADER_TYPES = {
   octopus: {
     id: 'octopus',
     points: 10,
-    color: 0x4bff72,
-    emissive: 0x0c6322,
-    accent: 0xc2ffd0,
-    voxelSize: 0.062,
+    color: 0x3eff6a,
+    armorDark: 0x0f4d26,
+    emissive: 0x084f1b,
+    accent: 0xcfff78,
+    eyeColor: 0x5ef8ff,
+    voxelSize: 0.064,
+    eyes: [[3, 3], [3, 4], [3, 7], [3, 8]],
     frames: [
       [
         '....####....',

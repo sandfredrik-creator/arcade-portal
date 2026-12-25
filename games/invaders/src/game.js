@@ -99,7 +99,7 @@ export class InvadersGame {
           cells[r * cols + c] = SHIELD_BLUEPRINT[r][c] === '#' ? 1 : 0;
         }
       }
-      return { x: sx, z: SHIELD_Z, rows, cols, cells };
+      return { x: sx, z: SHIELD_Z, rows, cols, cells, originalCells: new Uint8Array(cells) };
     });
     this.shieldsDirty = true;
   }

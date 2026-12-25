@@ -1,6 +1,6 @@
 // Shared Build Stamp (single source of truth for Portal & standalone games)
 
-export const BUILD_TIMESTAMP = '2026-12-25 00:07';
+export const BUILD_TIMESTAMP = '2026-12-25 07:19';
 
 export function mountBuildStamp() {
   try {
