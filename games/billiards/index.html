@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f0b09" />
+  <title>8-BALL BILLIARDS — ISO ARCADE 3D</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="billiards-shell">
+    <section id="canvas-wrap">
+      <canvas id="game-canvas" aria-label="8-Ball Billiards Isometric 3D Table"></canvas>
+    </section>
+
+    <!-- Standalone CRT Overlay (hidden when embedded in Portal) -->
+    <div class="cabinet-crt-overlay" aria-hidden="true"></div>
+
+    <!-- Classic Pool Hall Top Scoreboard -->
+    <header id="hud-top">
+      <div class="scoreboard">
+        <div id="hud-p1" class="player-card active">
+          <div class="player-head">
+            <span class="turn-dot" aria-hidden="true"></span>
+            <span id="p1-name" class="player-name">PLAYER 1</span>
+            <span id="p1-group" class="player-group">OPEN</span>
+          </div>
+          <div id="p1-tray" class="ball-tray" aria-label="Player 1 balls"></div>
+        </div>
+
+        <div class="scoreboard-center">
+          <span class="match-label">8-BALL POOL</span>
+          <span id="hud-status" class="status-line">BREAK SHOT — DRAG BACK &amp; RELEASE</span>
+        </div>
+
+        <div id="hud-p2" class="player-card right">
+          <div class="player-head">
+            <span id="p2-group" class="player-group">OPEN</span>
+            <span id="p2-name" class="player-name">HOUSE AI</span>
+            <span class="turn-dot" aria-hidden="true"></span>
+          </div>
+          <div id="p2-tray" class="ball-tray" aria-label="Player 2 balls"></div>
+        </div>
+      </div>
+
+      <!-- Quiet Cabinet Service Strip (Bottom-Left, matches ISO ARCADE 3D convention) -->
+      <nav class="hud-controls" aria-label="Cabinet controls">
+        <button id="btn-arcade" class="util-btn menu-link" type="button" title="Return to Arcade Menu">MENU</button>
+        <span id="gamepad-badge" class="util-tag hidden">PAD</span>
+        <button id="btn-cam" class="util-btn" type="button" title="Cycle Isometric Camera (C)">CAM ISOMETRIC</button>
+        <button id="btn-crt" class="util-btn" type="button" title="Toggle CRT scanlines (G)">CRT OFF</button>
+        <button id="btn-mute" class="util-btn" type="button" title="Toggle SFX (N)">SFX ON</button>
+        <button id="btn-pause" class="util-btn" type="button" title="Pause (P)">PAUSE</button>
+      </nav>
+    </header>
+
+    <!-- Tactile Pull-Back Shot Power Bar (Bottom Center) -->
+    <div id="power-gauge" class="power-gauge" aria-hidden="true">
+      <span class="power-label">STROKE</span>
+      <div class="power-track">
+        <div id="power-fill" class="power-fill"></div>
+      </div>
+      <span id="power-pct" class="power-pct">0%</span>
+    </div>
+
+    <!-- Compact Interactive Cue-Ball Spin (English / Follow / Draw) Control (Bottom Right) -->
+    <aside class="spin-panel" aria-label="Cue ball spin control">
+      <div class="spin-header">
+        <span id="spin-label" class="spin-label">CENTER</span>
+        <button id="btn-spin-reset" class="spin-reset" type="button" title="Reset spin to center (R)">RESET</button>
+      </div>
+      <div id="spin-ball" class="spin-ball" title="Click or drag to apply follow, draw, or English">
+        <span class="spin-axis-x" aria-hidden="true"></span>
+        <span class="spin-axis-y" aria-hidden="true"></span>
+        <span class="spin-safe-ring" aria-hidden="true"></span>
+        <span id="spin-dot" class="spin-dot" aria-hidden="true"></span>
+      </div>
+    </aside>
+
+    <!-- Restrained Callout Banner (Foul / Group Taken / Break) -->
+    <div id="table-banner" class="table-banner" aria-live="polite"></div>
+
+    <!-- Clean Classic Pool Hall Title Overlay (No level/round selector per cabinet rules) -->
+    <section id="overlay-title" class="attract-overlay active">
+      <div class="attract-top">
+        <p class="attract-kicker">CHAMPIONSHIP 9-FOOT SLATE</p>
+        <h1 class="attract-title">8-BALL <span>BILLIARDS</span></h1>
+      </div>
+
+      <div class="attract-bottom">
+        <div class="mode-picker" role="group" aria-label="Player mode">
+          <button id="btn-mode-ai" class="mode-btn active" type="button">1P VS AI</button>
+          <button id="btn-mode-2p" class="mode-btn" type="button">2P VERSUS</button>
+        </div>
+        <button id="btn-start" class="attract-prompt" type="button">PLAY RACK</button>
+        <p class="attract-hint">AIM WITH MOUSE · PULL BACK &amp; RELEASE TO SHOOT · RIGHT-CLICK CANCEL · SHIFT FINE AIM · SPIN BOTTOM-RIGHT</p>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay">
+      <div class="parlor-modal">
+        <h2 class="modal-heading">PAUSED</h2>
+        <div class="modal-actions">
+          <button id="btn-resume" class="parlor-btn primary" type="button">RESUME</button>
+          <button id="btn-restart-pause" class="parlor-btn" type="button">NEW RACK</button>
+          <button id="btn-pause-menu" class="parlor-btn" type="button">TITLE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Match End Overlay -->
+    <section id="overlay-gameover" class="overlay">
+      <div class="parlor-modal">
+        <p class="modal-kicker">MATCH COMPLETE</p>
+        <h2 id="go-title" class="modal-heading brass">PLAYER 1 WINS</h2>
+        <p id="go-reason" class="modal-sub">CLEAN 8-BALL FINISH</p>
+        <div class="modal-scores">
+          <div>
+            <span class="score-label">P1 SCORE</span>
+            <strong id="go-score" class="score-val">000000</strong>
+          </div>
+          <div>
+            <span class="score-label">HIGH SCORE</span>
+            <strong id="go-high" class="score-val brass">000000</strong>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-play-again" class="parlor-btn primary" type="button">PLAY AGAIN</button>
+          <button id="btn-go-menu" class="parlor-btn" type="button">TITLE</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

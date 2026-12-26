@@ -17,6 +17,10 @@
   License: **CC0 1.0 Universal (Public Domain)**  
   Source: https://kenney.nl/assets/sci-fi-sounds (lossless `.wav` mirror via `Dante3830/Stella`)  
   Used in Missile Command alongside Kenney Interface Sounds (`games/missile/assets/sfx/`): `launch.wav` (`thrusterFire_000.wav`), `explode_abm.wav` (`explosionCrunch_000.wav`), `kill_missile.wav` (`explosionCrunch_004.wav`), `city_hit.wav` (`lowFrequency_explosion_000.wav`), `smart_alert.wav` (`forceField_001.wav`), `bomber_hum.wav` (`spaceEngineSmall_002.wav`), `silo_hatch.wav` (`doorOpen_001.wav`), `empty_click.wav` (`error_004.wav`), `tally_missile.wav` (`glass_005.wav`), `tally_city.wav` (`confirmation_002.wav`), and `bonus_city.wav` (`maximize_006.wav`).
+- **Versilian Community Sample Library (VCSL) — Studio Percussion Idiophones**  
+  License: **CC0 1.0 Universal (Public Domain)**  
+  Source: https://github.com/sgossner/VCSL  
+  Used in 8-Ball Billiards (`games/billiards/assets/sfx/`) alongside **Kenney Impact Sounds & Interface Sounds (CC0 1.0)**: `ball_hit_1.wav` (`Claves1_Hit_v2_rr1_Mid.wav`), `ball_hit_2.wav` (`Claves2_Hit_v2_rr1_Mid.wav`), `ball_hit_3.wav` (`Claves2_Hit_v3_rr1_Mid.wav`), `cue_tip.wav` (`wood_click_mp.wav`), `cue_strike.wav` (`impactWood_light_002.wav`), `cushion.wav` (`impactSoft_heavy_002.wav`), `pocket_drop.wav` (`impactWood_heavy_001.wav`), `pocket_jaw.wav` (`impactSoft_medium_001.wav`), `ball_soft.wav` (`impactGeneric_light_002.wav`), `chalk.wav` (`scratch_001.wav`), `foul.wav` (`drop_002.wav`), and `win.wav` (`confirmation_002.wav`).
 
 ## Sprites & Game Engine
 - Custom high-resolution procedural sprite library and classic 1980 arcade rules engine written specifically for **ISO PAC-MAN 3D**.

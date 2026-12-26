@@ -1,0 +1,987 @@
+// ISO BILLIARDS 3D — Main Game Controller, Pull-Back Cue Input, Spin Control & Cabinet Integration
+
+import { initCabinetBridge, notifyMuteSync, returnToArcade } from '../../../shared/bridge/cabinetBridge.js';
+import { GamepadPoller } from '../../../shared/input/gamepadAdapter.js';
+import { BALL_SPECS, FOOT_SPOT_X, HEAD_SPOT_X } from './constants.js';
+import { BilliardsPhysics } from './physics.js';
+import { EightBallRules } from './rules.js';
+import { BilliardsAudio } from './audio.js';
+import { BilliardsRenderer } from './renderer.js';
+import { computeAiShot } from './ai.js';
+
+const HISCORE_KEY = 'iso_billiards_hiscore_v1';
+
+function readHiScore() {
+  try {
+    const v = parseInt(localStorage.getItem(HISCORE_KEY) || '0', 10);
+    return Number.isFinite(v) && v >= 0 ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveHiScore(val) {
+  try {
+    localStorage.setItem(HISCORE_KEY, String(Math.max(0, Math.floor(val))));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+class BilliardsGame {
+  constructor() {
+    const params = new URLSearchParams(window.location.search);
+    this.isDemo = params.get('demo') === '1';
+    const paramMode = params.get('mode');
+    this.selectedMode = paramMode === '2p' ? '2p' : 'ai';
+
+    this.canvas = document.getElementById('game-canvas');
+    this.physics = new BilliardsPhysics();
+    this.rules = new EightBallRules(this.selectedMode);
+    this.audio = new BilliardsAudio();
+    this.renderer = new BilliardsRenderer(this.canvas);
+    this.gamepad = new GamepadPoller();
+
+    // Cabinet bridge (handles CRT toggle, build stamp, portal messages)
+    this.bridge = initCabinetBridge();
+
+    // High-level game state: 'title' | 'aim' | 'ball_in_hand' | 'simulating' | 'ai_thinking' | 'gameover' | 'paused'
+    this.state = 'title';
+    this.stateBeforePause = 'aim';
+    this.hiScore = readHiScore();
+
+    // Aiming & Pull-back cue state
+    this.cueAngle = 0; // radians in XZ plane (0 = +X toward rack)
+    this.pullback = 0; // 0..1
+    this.isPulling = false;
+    this.pullPointerId = null;
+    this.pullAnchorWorld = null;
+    this.pullDirX = 1;
+    this.pullDirZ = 0;
+
+    // Keyboard / gamepad charge state
+    this.keys = new Set();
+    this.keyCharging = false;
+    this.keyChargeDir = 1;
+
+    // Spin widget state (normalized -1..1 inside unit circle)
+    this.spinX = 0;
+    this.spinY = 0;
+    this.spinDragging = false;
+
+    // Ball-in-hand state
+    this.bihValid = true;
+
+    // AI choreographed shot animation state
+    this.aiPlan = null;
+    this.aiPhase = 'idle'; // 'align' | 'pull' | 'release'
+    this.aiTimer = 0;
+
+    // Toast / callout timer
+    this.bannerTimer = 0;
+    this.simSettleTimer = 0;
+    this.demoResetTimer = 0;
+
+    this._cacheDom();
+    this._bindEvents();
+    this._syncModeButtons();
+    this._syncServiceButtons();
+    this._updateSpinWidgetUi();
+    this._syncHud();
+
+    // If launched via portal idle attract demo, run live AI exhibition right away
+    if (this.isDemo) {
+      this._startMatch('ai', true);
+    }
+
+    this.lastTime = performance.now();
+    this._tick = this._tick.bind(this);
+    requestAnimationFrame(this._tick);
+  }
+
+  _cacheDom() {
+    this.el = {
+      overlayTitle: document.getElementById('overlay-title'),
+      overlayPause: document.getElementById('overlay-pause'),
+      overlayOver: document.getElementById('overlay-gameover'),
+      btnModeAi: document.getElementById('btn-mode-ai'),
+      btnMode2p: document.getElementById('btn-mode-2p'),
+      btnStart: document.getElementById('btn-start'),
+      btnResume: document.getElementById('btn-resume'),
+      btnRestartPause: document.getElementById('btn-restart-pause'),
+      btnPauseMenu: document.getElementById('btn-pause-menu'),
+      btnPlayAgain: document.getElementById('btn-play-again'),
+      btnGoMenu: document.getElementById('btn-go-menu'),
+      btnArcade: document.getElementById('btn-arcade'),
+      btnCam: document.getElementById('btn-cam'),
+      btnMute: document.getElementById('btn-mute'),
+      btnPause: document.getElementById('btn-pause'),
+      gamepadBadge: document.getElementById('gamepad-badge'),
+
+      p1Card: document.getElementById('hud-p1'),
+      p2Card: document.getElementById('hud-p2'),
+      p1Name: document.getElementById('p1-name'),
+      p2Name: document.getElementById('p2-name'),
+      p1Group: document.getElementById('p1-group'),
+      p2Group: document.getElementById('p2-group'),
+      p1Tray: document.getElementById('p1-tray'),
+      p2Tray: document.getElementById('p2-tray'),
+      hudStatus: document.getElementById('hud-status'),
+
+      powerWrap: document.getElementById('power-gauge'),
+      powerFill: document.getElementById('power-fill'),
+      powerPct: document.getElementById('power-pct'),
+
+      spinPad: document.getElementById('spin-ball'),
+      spinDot: document.getElementById('spin-dot'),
+      spinLabel: document.getElementById('spin-label'),
+      btnSpinReset: document.getElementById('btn-spin-reset'),
+
+      tableBanner: document.getElementById('table-banner'),
+      goTitle: document.getElementById('go-title'),
+      goReason: document.getElementById('go-reason'),
+      goScore: document.getElementById('go-score'),
+      goHigh: document.getElementById('go-high'),
+    };
+  }
+
+  _bindEvents() {
+    window.addEventListener('resize', () => this.renderer.resize());
+
+    // Mode toggles on Title overlay
+    this.el.btnModeAi?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.playChalk();
+      this.selectedMode = 'ai';
+      this._syncModeButtons();
+    });
+    this.el.btnMode2p?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.playChalk();
+      this.selectedMode = '2p';
+      this._syncModeButtons();
+    });
+    this.el.btnStart?.addEventListener('click', () => {
+      this.audio.unlock();
+      this._startMatch(this.selectedMode, false);
+    });
+
+    // Pause & Game Over buttons
+    this.el.btnResume?.addEventListener('click', () => this._togglePause(false));
+    this.el.btnRestartPause?.addEventListener('click', () => this._startMatch(this.rules.mode, false));
+    this.el.btnPauseMenu?.addEventListener('click', () => this._returnToTitle());
+    this.el.btnPlayAgain?.addEventListener('click', () => this._startMatch(this.rules.mode, false));
+    this.el.btnGoMenu?.addEventListener('click', () => this._returnToTitle());
+
+    // Cabinet service strip
+    this.el.btnArcade?.addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      returnToArcade();
+    });
+    this.el.btnCam?.addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      const name = this.renderer.cycleCamera();
+      this.el.btnCam.textContent = `CAM ${name}`;
+    });
+    this.el.btnMute?.addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      const muted = this.audio.toggleMute();
+      notifyMuteSync(muted);
+      this._syncServiceButtons();
+    });
+    this.el.btnPause?.addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      if (this.state !== 'title' && this.state !== 'gameover') {
+        this._togglePause();
+      }
+    });
+
+    // === POINTER CONTROLS ON TABLE CANVAS (Aim, Pull-Back Drag, Ball-in-Hand) ===
+    this.canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.isPulling) {
+        this._cancelPull();
+      }
+    });
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      this.audio.unlock();
+      if (this.isDemo) {
+        returnToArcade();
+        return;
+      }
+      if (e.button === 2) {
+        if (this.isPulling) this._cancelPull();
+        return;
+      }
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+      const world = this.renderer.screenToTable(e.clientX, e.clientY);
+      if (!world) return;
+
+      if (this.state === 'ball_in_hand' && !this.rules.isAiTurn()) {
+        const spot = this.physics.findNearestValidCueSpot(world.x, world.z, this.rules.behindHeadString);
+        this.physics.placeCueBall(spot.x, spot.z);
+        this.bihValid = spot.valid;
+        if (spot.valid) {
+          this.rules.ballInHand = false;
+          this.rules.behindHeadString = false;
+          this.state = 'aim';
+          this.audio.playChalk();
+          this._autoFaceNearestLegalBall();
+          this._syncHud();
+        }
+        return;
+      }
+
+      if (this.state === 'aim' && !this.rules.isAiTurn()) {
+        // Lock current aim line & start smooth pull-back cue drag!
+        // On touch devices, tapping updates aim toward finger first if far from cue, then pulling back draws cue
+        if (e.pointerType !== 'mouse') {
+          this._aimTowardWorld(world.x, world.z);
+        }
+        this.isPulling = true;
+        this.pullPointerId = e.pointerId;
+        this.pullAnchorWorld = { x: world.x, z: world.z };
+        this.pullDirX = Math.cos(this.cueAngle);
+        this.pullDirZ = Math.sin(this.cueAngle);
+        this.pullback = 0;
+        this.canvas.setPointerCapture?.(e.pointerId);
+        this._updatePowerUi();
+      }
+    });
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.isDemo) return;
+      const world = this.renderer.screenToTable(e.clientX, e.clientY);
+      if (!world) return;
+
+      if (this.state === 'ball_in_hand' && !this.rules.isAiTurn()) {
+        const spot = this.physics.findNearestValidCueSpot(world.x, world.z, this.rules.behindHeadString);
+        this.physics.placeCueBall(spot.x, spot.z);
+        this.bihValid = spot.valid;
+        return;
+      }
+
+      if (this.state !== 'aim' || this.rules.isAiTurn()) return;
+
+      if (this.isPulling && e.pointerId === this.pullPointerId && this.pullAnchorWorld) {
+        // Project drag displacement onto the backward cue vector (-pullDir)
+        const dx = world.x - this.pullAnchorWorld.x;
+        const dz = world.z - this.pullAnchorWorld.z;
+        const backDist = -(dx * this.pullDirX + dz * this.pullDirZ);
+        // Full power over ~0.68 m world drag (comfortable on any screen!)
+        this.pullback = Math.max(0, Math.min(1, backDist / 0.68));
+        this._updatePowerUi();
+      } else if (!this.isPulling && e.pointerType === 'mouse') {
+        if (e.shiftKey) {
+          // Shift + mouse move: silky micro fine-aim
+          const cue = this.physics.getCueBall();
+          const targetAng = Math.atan2(world.z - cue.z, world.x - cue.x);
+          const diff = normalizeAngle(targetAng - this.cueAngle);
+          this.cueAngle = normalizeAngle(this.cueAngle + diff * 0.14);
+        } else {
+          this._aimTowardWorld(world.x, world.z);
+        }
+      }
+    });
+
+    const endPull = (e) => {
+      if (!this.isPulling || e.pointerId !== this.pullPointerId) return;
+      this.canvas.releasePointerCapture?.(e.pointerId);
+      const power = this.pullback;
+      this.isPulling = false;
+      this.pullPointerId = null;
+      this.pullAnchorWorld = null;
+      this.pullback = 0;
+      this._updatePowerUi();
+
+      // Release threshold: dragging < 4% cleanly cancels without wasting a turn
+      if (power >= 0.04 && this.state === 'aim' && !this.rules.isAiTurn()) {
+        this._executeShot(this.cueAngle, power, this.spinX, this.spinY);
+      }
+    };
+
+    this.canvas.addEventListener('pointerup', endPull);
+    this.canvas.addEventListener('pointercancel', () => this._cancelPull());
+
+    // === INTERACTIVE CUE-BALL SPIN (ENGLISH / FOLLOW / DRAW) WIDGET ===
+    const updateSpinFromPointer = (clientX, clientY, playTick = false) => {
+      if (!this.el.spinPad) return;
+      const rect = this.el.spinPad.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = rect.width * 0.36;
+      let sx = (clientX - cx) / maxR;
+      let sy = -(clientY - cy) / maxR; // up on screen = +topspin (follow)
+      const mag = Math.hypot(sx, sy);
+      if (mag > 1) {
+        sx /= mag;
+        sy /= mag;
+      }
+      // Subtle snap to dead center when very close
+      if (mag < 0.09) {
+        sx = 0;
+        sy = 0;
+      }
+      this.spinX = sx;
+      this.spinY = sy;
+      this._updateSpinWidgetUi();
+      if (playTick) this.audio.playChalk();
+    };
+
+    this.el.spinPad?.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      this.audio.unlock();
+      if (this.state !== 'aim' || this.rules.isAiTurn()) return;
+      this.spinDragging = true;
+      this.el.spinPad.setPointerCapture?.(e.pointerId);
+      updateSpinFromPointer(e.clientX, e.clientY, true);
+    });
+    this.el.spinPad?.addEventListener('pointermove', (e) => {
+      if (!this.spinDragging) return;
+      e.stopPropagation();
+      updateSpinFromPointer(e.clientX, e.clientY, false);
+    });
+    const endSpin = (e) => {
+      if (!this.spinDragging) return;
+      this.spinDragging = false;
+      this.el.spinPad?.releasePointerCapture?.(e.pointerId);
+    };
+    this.el.spinPad?.addEventListener('pointerup', endSpin);
+    this.el.spinPad?.addEventListener('pointercancel', endSpin);
+
+    this.el.btnSpinReset?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.currentTarget.blur();
+      this._resetSpin();
+      this.audio.playChalk();
+    });
+
+    // === KEYBOARD CONTROLS ===
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (this.isDemo && !['g', 'm', 'n', 'c'].includes(k)) {
+        returnToArcade();
+        return;
+      }
+
+      this.keys.add(k);
+
+      if (k === 'c' && !e.repeat) {
+        const name = this.renderer.cycleCamera();
+        if (this.el.btnCam) this.el.btnCam.textContent = `CAM ${name}`;
+        return;
+      }
+      if (k === 'n' && !e.repeat) {
+        const muted = this.audio.toggleMute();
+        notifyMuteSync(muted);
+        this._syncServiceButtons();
+        return;
+      }
+      if (k === 'r' && !e.repeat && this.state === 'aim') {
+        this._resetSpin();
+        this.audio.playChalk();
+        return;
+      }
+      if (k === 'escape' && !e.repeat) {
+        if (this.isPulling) {
+          this._cancelPull();
+        } else if (this.keyCharging) {
+          this.keyCharging = false;
+          this.pullback = 0;
+          this._updatePowerUi();
+        } else if (this.state === 'title') {
+          returnToArcade();
+        } else if (this.state !== 'gameover') {
+          this._togglePause();
+        }
+        return;
+      }
+      if (k === 'p' && !e.repeat && this.state !== 'title' && this.state !== 'gameover') {
+        this._togglePause();
+        return;
+      }
+
+      if (this.state === 'title') {
+        if ((k === 'arrowleft' || k === 'a' || k === 'arrowright' || k === 'd') && !e.repeat) {
+          this.selectedMode = this.selectedMode === 'ai' ? '2p' : 'ai';
+          this._syncModeButtons();
+          this.audio.playChalk();
+        } else if ((k === 'enter' || k === ' ') && !e.repeat) {
+          e.preventDefault();
+          this.audio.unlock();
+          this._startMatch(this.selectedMode, false);
+        }
+        return;
+      }
+
+      if (this.state === 'gameover') {
+        if ((k === 'enter' || k === ' ') && !e.repeat) {
+          e.preventDefault();
+          this._startMatch(this.rules.mode, false);
+        }
+        return;
+      }
+
+      if (this.state === 'ball_in_hand' && !this.rules.isAiTurn()) {
+        if ((k === 'enter' || k === ' ') && !e.repeat) {
+          e.preventDefault();
+          if (this.bihValid) {
+            this.rules.ballInHand = false;
+            this.rules.behindHeadString = false;
+            this.state = 'aim';
+            this.audio.playChalk();
+            this._autoFaceNearestLegalBall();
+            this._syncHud();
+          }
+        }
+        return;
+      }
+
+      if (this.state === 'aim' && !this.rules.isAiTurn() && k === ' ' && !e.repeat) {
+        e.preventDefault();
+        this.audio.unlock();
+        this.keyCharging = true;
+        this.keyChargeDir = 1;
+        this.pullback = 0.06;
+        this._updatePowerUi();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      this.keys.delete(k);
+
+      if (k === ' ' && this.keyCharging) {
+        const power = this.pullback;
+        this.keyCharging = false;
+        this.pullback = 0;
+        this._updatePowerUi();
+        if (power >= 0.04 && this.state === 'aim' && !this.rules.isAiTurn()) {
+          this._executeShot(this.cueAngle, power, this.spinX, this.spinY);
+        }
+      }
+    });
+  }
+
+  _cancelPull() {
+    this.isPulling = false;
+    this.pullPointerId = null;
+    this.pullAnchorWorld = null;
+    this.pullback = 0;
+    this._updatePowerUi();
+  }
+
+  _resetSpin() {
+    this.spinX = 0;
+    this.spinY = 0;
+    this._updateSpinWidgetUi();
+  }
+
+  _aimTowardWorld(wx, wz) {
+    const cue = this.physics.getCueBall();
+    if (!cue || cue.pocketed) return;
+    const dx = wx - cue.x;
+    const dz = wz - cue.z;
+    if (Math.hypot(dx, dz) > 0.012) {
+      this.cueAngle = Math.atan2(dz, dx);
+    }
+  }
+
+  _autoFaceNearestLegalBall() {
+    const cue = this.physics.getCueBall();
+    if (!cue || cue.pocketed) return;
+    if (this.rules.isBreakShot) {
+      this.cueAngle = Math.atan2(-cue.z, FOOT_SPOT_X - cue.x);
+      return;
+    }
+    const legalIds = new Set(this.rules.getLegalTargetIds(this.physics.balls));
+    let bestD = Infinity;
+    let target = null;
+    for (const b of this.physics.balls) {
+      if (!legalIds.has(b.id) || b.pocketed || b.dropping) continue;
+      const d = Math.hypot(b.x - cue.x, b.z - cue.z);
+      if (d < bestD) {
+        bestD = d;
+        target = b;
+      }
+    }
+    if (target) {
+      this.cueAngle = Math.atan2(target.z - cue.z, target.x - cue.x);
+    }
+  }
+
+  _startMatch(mode, demo = false) {
+    this.isDemo = demo;
+    this.physics.resetRack();
+    this.rules.resetMatch(mode);
+    this._cancelPull();
+    this._resetSpin();
+    this.keyCharging = false;
+    this.aiPlan = null;
+    this.aiPhase = 'idle';
+
+    this.el.overlayTitle?.classList.remove('active');
+    this.el.overlayPause?.classList.remove('active');
+    this.el.overlayOver?.classList.remove('active');
+
+    this.state = 'aim';
+    this._autoFaceNearestLegalBall();
+    this._syncHud();
+    this._showBanner(demo ? 'EXHIBITION DEMO' : 'BREAK SHOT — STRIKE THE RACK', 'info', 2.2);
+
+    if (demo) {
+      this._beginAiTurn();
+    }
+  }
+
+  _returnToTitle() {
+    this.isDemo = false;
+    this._cancelPull();
+    this._resetSpin();
+    this.physics.resetRack();
+    this.rules.resetMatch(this.selectedMode);
+    this.state = 'title';
+    this.el.overlayPause?.classList.remove('active');
+    this.el.overlayOver?.classList.remove('active');
+    this.el.overlayTitle?.classList.add('active');
+    this._syncHud();
+  }
+
+  _togglePause(forceState = null) {
+    const shouldPause = forceState !== null ? forceState : this.state !== 'paused';
+    if (shouldPause && this.state !== 'paused') {
+      this.stateBeforePause = this.state;
+      this.state = 'paused';
+      this._cancelPull();
+      this.el.overlayPause?.classList.add('active');
+    } else if (!shouldPause && this.state === 'paused') {
+      this.state = this.stateBeforePause;
+      this.el.overlayPause?.classList.remove('active');
+    }
+  }
+
+  _executeShot(angle, power01, spinX, spinY) {
+    const cue = this.physics.getCueBall();
+    if (!cue || cue.pocketed) return;
+    const dirX = Math.cos(angle);
+    const dirZ = Math.sin(angle);
+
+    this.physics.strikeCueBall(dirX, dirZ, power01, spinX, spinY);
+    this.renderer.triggerCueStrikeAnimation(cue.x, cue.z, dirX, dirZ, power01);
+    this.audio.playCueStrike(power01, cue.x);
+
+    this.state = 'simulating';
+    this.simSettleTimer = 0;
+    this.pullback = 0;
+    this._resetSpin();
+    this._updatePowerUi();
+    this._syncHud();
+  }
+
+  _onShotFinished() {
+    const res = this.rules.evaluateShot(this.physics.shotEvents, this.physics.balls);
+
+    // Update arcade high score from P1 match score
+    if (!this.isDemo && this.rules.score[0] > this.hiScore) {
+      this.hiScore = this.rules.score[0];
+      saveHiScore(this.hiScore);
+    }
+
+    if (res.eventType === 'foul') {
+      this.audio.playFoul();
+    } else if (res.eventType === 'win') {
+      this.audio.playWin();
+    }
+
+    // Re-spot cue ball if scratched
+    const cue = this.physics.getCueBall();
+    if (cue.pocketed || cue.dropping) {
+      const spot = this.physics.findNearestValidCueSpot(HEAD_SPOT_X, 0, res.behindHeadString);
+      this.physics.placeCueBall(spot.x, spot.z);
+      this.bihValid = spot.valid;
+    }
+
+    this._syncHud();
+    this._showBanner(res.summary, res.eventType, res.winner !== null ? 3.2 : 2.3);
+
+    if (res.winner !== null) {
+      if (this.isDemo) {
+        this.demoResetTimer = 2.6;
+        this.state = 'gameover';
+        return;
+      }
+      this.state = 'gameover';
+      if (this.el.goTitle) {
+        this.el.goTitle.textContent = `${this.rules.playerNames[res.winner]} WINS`;
+      }
+      if (this.el.goReason) {
+        this.el.goReason.textContent = res.winReason;
+      }
+      if (this.el.goScore) {
+        this.el.goScore.textContent = String(this.rules.score[0]).padStart(6, '0');
+      }
+      if (this.el.goHigh) {
+        this.el.goHigh.textContent = String(this.hiScore).padStart(6, '0');
+      }
+      this.el.overlayOver?.classList.add('active');
+      return;
+    }
+
+    // Next turn: AI or human (or exhibition demo where AI plays both sides)
+    if (this.isDemo || this.rules.isAiTurn()) {
+      this._beginAiTurn();
+    } else if (this.rules.ballInHand) {
+      this.state = 'ball_in_hand';
+      const spot = this.physics.findNearestValidCueSpot(cue.x, cue.z, this.rules.behindHeadString);
+      this.physics.placeCueBall(spot.x, spot.z);
+      this.bihValid = spot.valid;
+      this._syncHud();
+    } else {
+      this.state = 'aim';
+      this._autoFaceNearestLegalBall();
+      this._syncHud();
+    }
+  }
+
+  _beginAiTurn() {
+    this.state = 'ai_thinking';
+    this.aiPlan = computeAiShot(this.physics, this.rules);
+    if (this.rules.ballInHand && this.aiPlan.placePos) {
+      this.physics.placeCueBall(this.aiPlan.placePos.x, this.aiPlan.placePos.z);
+      this.rules.ballInHand = false;
+      this.rules.behindHeadString = false;
+    }
+    this.aiPhase = 'align';
+    this.aiTimer = 0.65;
+    this.pullback = 0;
+    this.spinX = this.aiPlan.spinX || 0;
+    this.spinY = this.aiPlan.spinY || 0;
+    this._updateSpinWidgetUi();
+    this._syncHud();
+  }
+
+  _updateAi(dt) {
+    if (!this.aiPlan) return;
+    if (this.aiPhase === 'align') {
+      const diff = normalizeAngle(this.aiPlan.angle - this.cueAngle);
+      this.cueAngle = normalizeAngle(this.cueAngle + diff * Math.min(1, dt * 6.5));
+      this.aiTimer -= dt;
+      if (Math.abs(diff) < 0.01 && this.aiTimer <= 0) {
+        this.cueAngle = this.aiPlan.angle;
+        this.aiPhase = 'pull';
+        this.aiTimer = 0.45;
+      }
+    } else if (this.aiPhase === 'pull') {
+      const targetPull = this.aiPlan.power;
+      this.pullback += (targetPull - this.pullback) * Math.min(1, dt * 6.0);
+      this._updatePowerUi();
+      this.aiTimer -= dt;
+      if (this.aiTimer <= 0) {
+        const plan = this.aiPlan;
+        this.aiPlan = null;
+        this.aiPhase = 'idle';
+        this._executeShot(plan.angle, plan.power, plan.spinX, plan.spinY);
+      }
+    }
+  }
+
+  _updateHumanKeyboardAndGamepad(dt) {
+    const gp = this.gamepad.poll(1);
+    if (this.el.gamepadBadge) {
+      this.el.gamepadBadge.classList.toggle('hidden', gp.count === 0);
+      if (gp.count > 0) this.el.gamepadBadge.textContent = gp.badgeText;
+    }
+    const pad = gp.pads[0];
+
+    if (pad) {
+      if (pad.just('select') || pad.just('y')) {
+        const name = this.renderer.cycleCamera();
+        if (this.el.btnCam) this.el.btnCam.textContent = `CAM ${name}`;
+      }
+      if (this.state === 'title') {
+        if (pad.justDir.left || pad.justDir.right) {
+          this.selectedMode = this.selectedMode === 'ai' ? '2p' : 'ai';
+          this._syncModeButtons();
+          this.audio.playChalk();
+        } else if (pad.just('a') || pad.just('start')) {
+          this.audio.unlock();
+          this._startMatch(this.selectedMode, false);
+        }
+        return;
+      }
+      if (this.state === 'gameover' && (pad.just('a') || pad.just('start'))) {
+        this._startMatch(this.rules.mode, false);
+        return;
+      }
+      if (pad.just('start') && this.state !== 'title' && this.state !== 'gameover') {
+        this._togglePause();
+        return;
+      }
+    }
+
+    if (this.rules.isAiTurn()) return;
+
+    // Ball-in-hand keyboard/gamepad nudging
+    if (this.state === 'ball_in_hand') {
+      let mx = 0;
+      let mz = 0;
+      if (this.keys.has('arrowleft') || this.keys.has('a')) mx -= 1;
+      if (this.keys.has('arrowright') || this.keys.has('d')) mx += 1;
+      if (this.keys.has('arrowup') || this.keys.has('w')) mz -= 1;
+      if (this.keys.has('arrowdown') || this.keys.has('s')) mz += 1;
+      if (pad) {
+        if (Math.abs(pad.axisX) > 0.18) mx += pad.axisX;
+        if (Math.abs(pad.axisY) > 0.18) mz += pad.axisY;
+        if (pad.just('a')) {
+          if (this.bihValid) {
+            this.rules.ballInHand = false;
+            this.rules.behindHeadString = false;
+            this.state = 'aim';
+            this.audio.playChalk();
+            this._autoFaceNearestLegalBall();
+            this._syncHud();
+          }
+        }
+      }
+      if (mx !== 0 || mz !== 0) {
+        const cue = this.physics.getCueBall();
+        const speed = this.keys.has('shift') ? 0.35 : 0.95;
+        const spot = this.physics.findNearestValidCueSpot(
+          cue.x + mx * speed * dt,
+          cue.z + mz * speed * dt,
+          this.rules.behindHeadString
+        );
+        this.physics.placeCueBall(spot.x, spot.z);
+        this.bihValid = spot.valid;
+      }
+      return;
+    }
+
+    if (this.state !== 'aim') return;
+
+    // Fine keyboard / gamepad rotation
+    const fine = this.keys.has('shift') || (pad && pad.held('l1'));
+    const rotSpeed = fine ? 0.32 : 1.35;
+    let rot = 0;
+    if (this.keys.has('arrowleft') || this.keys.has('a')) rot -= 1;
+    if (this.keys.has('arrowright') || this.keys.has('d')) rot += 1;
+    if (pad && Math.abs(pad.axisX) > 0.16) rot += pad.axisX;
+
+    if (rot !== 0 && !this.isPulling) {
+      this.cueAngle = normalizeAngle(this.cueAngle + rot * rotSpeed * dt);
+    }
+
+    // Spacebar / Gamepad A smooth charge oscillation
+    if (this.keyCharging || (pad && pad.held('a'))) {
+      if (!this.keyCharging && pad && pad.held('a')) {
+        this.keyCharging = true;
+        this.keyChargeDir = 1;
+        this.pullback = 0.06;
+      }
+      this.pullback += this.keyChargeDir * dt * 0.95;
+      if (this.pullback >= 1) {
+        this.pullback = 1;
+        this.keyChargeDir = -1;
+      } else if (this.pullback <= 0.05) {
+        this.pullback = 0.05;
+        this.keyChargeDir = 1;
+      }
+      this._updatePowerUi();
+    } else if (this.keyCharging && (!pad || !pad.held('a')) && !this.keys.has(' ')) {
+      const p = this.pullback;
+      this.keyCharging = false;
+      this.pullback = 0;
+      this._updatePowerUi();
+      if (p >= 0.04) this._executeShot(this.cueAngle, p, this.spinX, this.spinY);
+    }
+  }
+
+  _syncModeButtons() {
+    this.el.btnModeAi?.classList.toggle('active', this.selectedMode === 'ai');
+    this.el.btnMode2p?.classList.toggle('active', this.selectedMode === '2p');
+  }
+
+  _syncServiceButtons() {
+    if (this.el.btnMute) {
+      this.el.btnMute.textContent = this.audio.muted ? 'SFX OFF' : 'SFX ON';
+      this.el.btnMute.classList.toggle('muted', this.audio.muted);
+    }
+    if (this.el.btnCam) {
+      this.el.btnCam.textContent = `CAM ${this.renderer.getCameraModeName()}`;
+    }
+  }
+
+  _updatePowerUi() {
+    if (!this.el.powerWrap || !this.el.powerFill || !this.el.powerPct) return;
+    const pct = Math.round(this.pullback * 100);
+    const active = this.pullback > 0.01;
+    this.el.powerWrap.classList.toggle('active', active);
+    this.el.powerFill.style.width = `${pct}%`;
+    this.el.powerPct.textContent = `${pct}%`;
+  }
+
+  _updateSpinWidgetUi() {
+    if (!this.el.spinDot || !this.el.spinLabel) return;
+    // Map [-1, 1] to pixel offsets inside 58px widget
+    const maxPx = 19;
+    const px = this.spinX * maxPx;
+    const py = -this.spinY * maxPx;
+    this.el.spinDot.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+
+    const labels = [];
+    if (this.spinY > 0.16) labels.push('FOLLOW');
+    else if (this.spinY < -0.16) labels.push('DRAW');
+    if (this.spinX > 0.16) labels.push('R-ENG');
+    else if (this.spinX < -0.16) labels.push('L-ENG');
+    this.el.spinLabel.textContent = labels.length ? labels.join(' · ') : 'CENTER';
+  }
+
+  _showBanner(text, type = 'info', duration = 2.2) {
+    if (!this.el.tableBanner) return;
+    this.el.tableBanner.textContent = text;
+    this.el.tableBanner.className = `table-banner visible ${type}`;
+    this.bannerTimer = duration;
+  }
+
+  _renderBallTray(container, group) {
+    if (!container) return;
+    container.innerHTML = '';
+    if (!group) {
+      const open = document.createElement('span');
+      open.className = 'tray-open';
+      open.textContent = 'OPEN TABLE';
+      container.appendChild(open);
+      return;
+    }
+
+    const startId = group === 'solids' ? 1 : 9;
+    for (let id = startId; id < startId + 7; id++) {
+      const b = this.physics.getBallById(id);
+      const spec = BALL_SPECS[id];
+      const dot = document.createElement('span');
+      dot.className = `mini-ball${spec.stripe ? ' stripe' : ''}${b && b.pocketed ? ' pocketed' : ''}`;
+      dot.style.setProperty('--ball-color', spec.color);
+      dot.textContent = String(id);
+      container.appendChild(dot);
+    }
+  }
+
+  _syncHud() {
+    const r = this.rules;
+    if (this.el.p1Name) this.el.p1Name.textContent = r.playerNames[0];
+    if (this.el.p2Name) this.el.p2Name.textContent = r.playerNames[1];
+
+    const formatGroup = (idx) => {
+      const g = r.groups[idx];
+      if (!g) return 'OPEN';
+      if (r.isShootingForEight(this.physics.balls, idx)) return 'ON 8-BALL';
+      return g === 'solids' ? 'SOLIDS 1–7' : 'STRIPES 9–15';
+    };
+
+    if (this.el.p1Group) this.el.p1Group.textContent = formatGroup(0);
+    if (this.el.p2Group) this.el.p2Group.textContent = formatGroup(1);
+
+    const playing = this.state !== 'title' && this.state !== 'gameover';
+    this.el.p1Card?.classList.toggle('active', playing && r.currentPlayer === 0);
+    this.el.p2Card?.classList.toggle('active', playing && r.currentPlayer === 1);
+
+    this._renderBallTray(this.el.p1Tray, r.groups[0]);
+    this._renderBallTray(this.el.p2Tray, r.groups[1]);
+
+    if (this.el.hudStatus) {
+      if (this.state === 'ball_in_hand') {
+        this.el.hudStatus.textContent = r.behindHeadString
+          ? `${r.playerNames[r.currentPlayer]} · PLACE CUE IN KITCHEN`
+          : `${r.playerNames[r.currentPlayer]} · BALL IN HAND — CLICK TO PLACE`;
+      } else if (this.state === 'ai_thinking') {
+        this.el.hudStatus.textContent = 'HOUSE AI SIGHTING SHOT...';
+      } else if (this.state === 'simulating') {
+        this.el.hudStatus.textContent = 'SHOT IN MOTION';
+      } else if (this.state === 'aim') {
+        this.el.hudStatus.textContent = r.isBreakShot
+          ? `${r.playerNames[r.currentPlayer]} · BREAK SHOT — DRAG BACK & RELEASE`
+          : `${r.playerNames[r.currentPlayer]} · AIM & PULL BACK CUE TO SHOOT`;
+      } else {
+        this.el.hudStatus.textContent = '8-BALL CHAMPIONSHIP · 9-FOOT TABLE';
+      }
+    }
+  }
+
+  _tick(now) {
+    requestAnimationFrame(this._tick);
+    const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+    this.lastTime = now;
+
+    // Fade banner smoothly
+    if (this.bannerTimer > 0) {
+      this.bannerTimer -= dt;
+      if (this.bannerTimer <= 0 && this.el.tableBanner) {
+        this.el.tableBanner.classList.remove('visible');
+      }
+    }
+
+    if (this.state !== 'paused') {
+      this._updateHumanKeyboardAndGamepad(dt);
+
+      if (this.state === 'ai_thinking') {
+        this._updateAi(dt);
+      } else if (this.state === 'simulating') {
+        const events = this.physics.step(dt);
+        this.audio.handlePhysicsEvents(events);
+
+        if (!this.physics.areBallsMoving()) {
+          this.simSettleTimer += dt;
+          if (this.simSettleTimer >= 0.22) {
+            this._onShotFinished();
+          }
+        } else {
+          this.simSettleTimer = 0;
+        }
+      } else if (this.state === 'gameover' && this.isDemo) {
+        this.demoResetTimer -= dt;
+        if (this.demoResetTimer <= 0) {
+          this._startMatch('ai', true);
+        }
+      }
+    }
+
+    // Compute exact ghost-ball aim guide when aiming (never shown for AI opponent)
+    let aimHit = null;
+    let aimLegal = true;
+    const showCue = (this.state === 'aim' || this.state === 'ai_thinking') && !this.rules.ballInHand;
+    if (this.state === 'aim' && !this.rules.isAiTurn()) {
+      const cue = this.physics.getCueBall();
+      if (cue && !cue.pocketed && !cue.dropping) {
+        aimHit = this.physics.castAimRay(cue.x, cue.z, Math.cos(this.cueAngle), Math.sin(this.cueAngle), 0);
+        if (aimHit && aimHit.hitType === 'ball' && aimHit.hitBall) {
+          const legalIds = new Set(this.rules.getLegalTargetIds(this.physics.balls));
+          aimLegal = legalIds.has(aimHit.hitBall.id);
+        }
+      }
+    }
+
+    this.renderer.render(dt, {
+      balls: this.physics.balls,
+      showCue,
+      cueAngle: this.cueAngle,
+      pullback01: this.pullback,
+      spinX: this.spinX,
+      spinY: this.spinY,
+      aimHit,
+      aimLegal,
+      ballInHand: this.state === 'ball_in_hand',
+      behindHeadString: this.rules.behindHeadString,
+      bihValid: this.bihValid,
+    });
+  }
+}
+
+new BilliardsGame();

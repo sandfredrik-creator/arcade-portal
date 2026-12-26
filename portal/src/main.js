@@ -120,63 +120,69 @@ class ArcadeMenuBackdrop {
     this.pedestalLights = [];
     this.stages = [];
 
-    // === 9-GAME SHOWCASE PEDESTALS ===
+    // === 10-GAME SHOWCASE PEDESTALS ===
     this.pacStage = new THREE.Group();
-    this.pacStage.position.set(-8.32, 0, 0.96);
+    this.pacStage.position.set(-9.0, 0, 1.08);
     this.buildPacShowcase(this.pacStage);
     this.scene.add(this.pacStage);
     this.stages.push(this.pacStage);
 
     this.bmStage = new THREE.Group();
-    this.bmStage.position.set(-6.24, 0, 0.42);
+    this.bmStage.position.set(-7.0, 0, 0.56);
     this.buildBomberShowcase(this.bmStage);
     this.scene.add(this.bmStage);
     this.stages.push(this.bmStage);
 
     this.arkStage = new THREE.Group();
-    this.arkStage.position.set(-4.16, 0, -0.02);
+    this.arkStage.position.set(-5.0, 0, 0.14);
     this.buildArkanoidShowcase(this.arkStage);
     this.scene.add(this.arkStage);
     this.stages.push(this.arkStage);
 
     this.astStage = new THREE.Group();
-    this.astStage.position.set(-2.08, 0, -0.34);
+    this.astStage.position.set(-3.0, 0, -0.20);
     this.buildAsteroidsShowcase(this.astStage);
     this.scene.add(this.astStage);
     this.stages.push(this.astStage);
 
     this.uriStage = new THREE.Group();
-    this.uriStage.position.set(0.0, 0, -0.46);
+    this.uriStage.position.set(-1.0, 0, -0.40);
     this.buildUridiumShowcase(this.uriStage);
     this.scene.add(this.uriStage);
     this.stages.push(this.uriStage);
 
     this.defStage = new THREE.Group();
-    this.defStage.position.set(2.08, 0, -0.34);
+    this.defStage.position.set(1.0, 0, -0.40);
     this.buildDefenderShowcase(this.defStage);
     this.scene.add(this.defStage);
     this.stages.push(this.defStage);
 
     this.mcStage = new THREE.Group();
-    this.mcStage.position.set(4.16, 0, -0.02);
+    this.mcStage.position.set(3.0, 0, -0.20);
     this.buildMissileShowcase(this.mcStage);
     this.scene.add(this.mcStage);
     this.stages.push(this.mcStage);
 
     this.mmStage = new THREE.Group();
-    this.mmStage.position.set(6.24, 0, 0.42);
+    this.mmStage.position.set(5.0, 0, 0.14);
     this.buildMarbleShowcase(this.mmStage);
     this.scene.add(this.mmStage);
     this.stages.push(this.mmStage);
 
     this.siStage = new THREE.Group();
-    this.siStage.position.set(8.32, 0, 0.96);
+    this.siStage.position.set(7.0, 0, 0.56);
     this.buildInvadersShowcase(this.siStage);
     this.scene.add(this.siStage);
     this.stages.push(this.siStage);
 
+    this.bilStage = new THREE.Group();
+    this.bilStage.position.set(9.0, 0, 1.08);
+    this.buildBilliardsShowcase(this.bilStage);
+    this.scene.add(this.bilStage);
+    this.stages.push(this.bilStage);
+
     // Volumetric Selected-Pedestal Spotlight Cone (true black-to-white additive vertical gradient + soft Fresnel edge fade)
-    this.stageColors = [0xffe229, 0xff7a29, 0x3ee8ff, 0xe85cff, 0xdce9fa, 0xff9a2e, 0x2eff8a, 0x4fe3d4, 0x4bff72];
+    this.stageColors = [0xffe229, 0xff7a29, 0x3ee8ff, 0xe85cff, 0xdce9fa, 0xff9a2e, 0x2eff8a, 0x4fe3d4, 0x4bff72, 0xd4ad5c];
     this.spotConeGeo = new THREE.ConeGeometry(2.42, 6.2, 40, 1, true);
     this.spotConeMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -812,6 +818,54 @@ class ArcadeMenuBackdrop {
     this.menuInvaderBolt = bolt;
   }
 
+  buildBilliardsShowcase(parent) {
+    this.addPedestal(parent, 0x175a3c, 0x0c2e1e, 0xd4ad5c);
+
+    // Miniature mahogany & emerald baize 9-foot pool table
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a2315, roughness: 0.36, metalness: 0.08 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4ad5c, roughness: 0.28, metalness: 0.82 });
+    const feltMat = new THREE.MeshStandardMaterial({ color: 0x196342, roughness: 0.85, metalness: 0.0 });
+
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.16, 0.86), woodMat);
+    frame.position.set(0, 0.72, 0);
+    const felt = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.04, 0.66), feltMat);
+    felt.position.set(0, 0.79, 0);
+    parent.add(frame, felt);
+
+    // Brass corner pocket accents
+    const capGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.18, 12);
+    for (const cx of [-0.71, 0.71]) {
+      for (const cz of [-0.38, 0.38]) {
+        const cap = new THREE.Mesh(capGeo, brassMat);
+        cap.position.set(cx, 0.72, cz);
+        parent.add(cap);
+      }
+    }
+
+    // Glossy cue ball + 8-ball + red & yellow balls
+    const bGeo = new THREE.SphereGeometry(0.085, 18, 14);
+    const cueBall = new THREE.Mesh(bGeo, new THREE.MeshStandardMaterial({ color: 0xf6f1e4, roughness: 0.14, metalness: 0.05 }));
+    cueBall.position.set(-0.36, 0.895, 0.02);
+    const eightBall = new THREE.Mesh(bGeo, new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.14, metalness: 0.08 }));
+    eightBall.position.set(0.28, 0.895, 0);
+    const redBall = new THREE.Mesh(bGeo, new THREE.MeshStandardMaterial({ color: 0xc92622, roughness: 0.14, metalness: 0.05 }));
+    redBall.position.set(0.42, 0.895, 0.11);
+    const goldBall = new THREE.Mesh(bGeo, new THREE.MeshStandardMaterial({ color: 0xe8b61e, roughness: 0.14, metalness: 0.05 }));
+    goldBall.position.set(0.42, 0.895, -0.11);
+    parent.add(cueBall, eightBall, redBall, goldBall);
+    this.menuBilCueBall = cueBall;
+
+    // Tapered maple cue stick poised behind cue ball
+    const cueStick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.016, 0.032, 1.05, 12),
+      new THREE.MeshStandardMaterial({ color: 0xdec08e, roughness: 0.32 })
+    );
+    cueStick.rotation.z = Math.PI / 2 - 0.12;
+    cueStick.position.set(-1.02, 0.96, 0.02);
+    parent.add(cueStick);
+    this.menuBilStick = cueStick;
+  }
+
   animate(now) {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.animate);
@@ -836,7 +890,7 @@ class ArcadeMenuBackdrop {
     }
 
     // Gentle camera tracking toward selected showcase
-    const targetCamX = (this.selectedIndex - 4.0) * 0.72;
+    const targetCamX = (this.selectedIndex - 4.5) * 0.78;
     this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, Math.min(1, dt * 4.5));
     this.camera.lookAt(this.camera.position.x * 0.45, 0.72, 0);
 
@@ -933,6 +987,12 @@ class ArcadeMenuBackdrop {
       this.menuInvaderBolt.position.y = 0.68 + bt * 0.85;
       this.menuInvaderBolt.position.z = 0.38 - bt * 0.42;
     }
+    if (this.bilStage) {
+      this.bilStage.rotation.y = Math.cos(this.time * 0.48 + 0.7) * 0.26;
+    }
+    if (this.menuBilStick) {
+      this.menuBilStick.position.x = -1.04 - Math.sin(this.time * 2.2) * 0.10;
+    }
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -965,6 +1025,7 @@ const FALLBACK_GAMES = [
   { id: 'missile', num: '07', name: 'MISSILE', title: 'MISSILE COMMAND', tileClass: 'tile-mc', nameClass: 'emerald', url: 'games/missile/index.html', hiScoreKey: 'iso_missile_hiscore_v1', defaultHiScore: 0, controls: 'MOUSE / ARROWS AIM · CLICK / SPACE FIRE · 1/2/3 SILOS · M BGM · G CRT', hasModeSelector: false },
   { id: 'marble', num: '08', name: 'MARBLE', title: 'MARBLE MADNESS', tileClass: 'tile-mm', nameClass: 'teal', url: 'games/marble/index.html', hiScoreKey: 'iso_marble_hiscore_v1', defaultHiScore: 0, controls: 'DRAG / FLICK TRACKBALL · WASD / ARROWS · C CAM · L LOCK · G CRT', hasModeSelector: true, modes: ['1p', 'ai'] },
   { id: 'invaders', num: '09', name: 'INVADERS', title: 'SPACE INVADERS', tileClass: 'tile-si', nameClass: 'lime', url: 'games/invaders/index.html', hiScoreKey: 'iso_invaders_hiscore_v1', defaultHiScore: 0, controls: 'MOUSE / ARROWS MOVE · CLICK / SPACE FIRE · V VIEW · M BGM · G CRT', hasModeSelector: false },
+  { id: 'billiards', num: '10', name: 'BILLIARDS', title: '8-BALL BILLIARDS', tileClass: 'tile-bil', nameClass: 'brass', url: 'games/billiards/index.html', hiScoreKey: 'iso_billiards_hiscore_v1', defaultHiScore: 0, controls: 'MOUSE AIM · DRAG BACK & RELEASE SHOOT · SPIN WIDGET · C CAM · G CRT', hasModeSelector: true, modes: ['ai', '2p'] },
 ];
 
 const MENU_IDLE_DEMO_SECONDS = 15;
@@ -1002,6 +1063,7 @@ class ArcadeLauncher {
     this.selectedIndex = 0;
     this.bombermanAiCount = 3;
     this.marbleMode = '1p';
+    this.billiardsMode = 'ai';
     this.gamepadPoller = new GamepadPoller();
     this.menuAudio = new CabinetMenuAudio();
 
@@ -1108,6 +1170,30 @@ class ArcadeLauncher {
             e.stopPropagation();
             this.resetIdleTimer();
             this.marbleMode = String(m);
+            this.selectedIndex = idx;
+            this.menuAudio.playMove();
+            this.syncMenuSelection(false);
+          });
+          sel.appendChild(btn);
+        }
+        tile.appendChild(sel);
+      } else if (spec.hasModeSelector && spec.id === 'billiards') {
+        const sel = document.createElement('div');
+        sel.id = 'menu-bil-mode';
+        sel.className = 'ai-selector';
+        sel.setAttribute('aria-label', 'Billiards Mode');
+        const labels = { 'ai': 'VS AI', '2p': '2P' };
+        const modes = spec.modes || ['ai', '2p'];
+        for (const m of modes) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ai-opt';
+          btn.setAttribute('data-bil', String(m));
+          btn.textContent = labels[String(m)] || String(m).toUpperCase();
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.resetIdleTimer();
+            this.billiardsMode = String(m);
             this.selectedIndex = idx;
             this.menuAudio.playMove();
             this.syncMenuSelection(false);
@@ -1268,9 +1354,14 @@ class ArcadeLauncher {
           this.selectedIndex = parseInt(k, 10) - 1;
           this.syncMenuSelection(true);
         }
-      } else if (k === '0' && cur?.id === 'bomberman') {
-        this.bombermanAiCount = 0;
-        this.syncMenuSelection(true);
+      } else if (k === '0') {
+        if (cur?.id === 'bomberman') {
+          this.bombermanAiCount = 0;
+          this.syncMenuSelection(true);
+        } else if (this.games.length >= 10) {
+          this.selectedIndex = 9;
+          this.syncMenuSelection(true);
+        }
       } else if (k === 'm' && !e.repeat) {
         const nextMuted = !getSavedMusicMuted();
         setSavedMusicMuted(nextMuted);
@@ -1304,13 +1395,18 @@ class ArcadeLauncher {
     document.querySelectorAll('#menu-mm-mode [data-mm]').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-mm') === this.marbleMode);
     });
+    document.querySelectorAll('#menu-bil-mode [data-bil]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-bil') === this.billiardsMode);
+    });
     const strip = document.getElementById('menu-control-strip');
     if (strip) {
       strip.textContent = (cur.id === 'bomberman' && this.bombermanAiCount === 'multi')
         ? 'MULTI · KB + 2 PADS + MAX 1 CPU · BATTLE OR CO-OP'
         : (cur.id === 'marble' && this.marbleMode === 'ai')
           ? 'VS AI RED MARBLE · FINISH 1ST FOR +5s BONUS · DRAG / WASD / GAMEPAD'
-          : (cur.controls || '');
+          : (cur.id === 'billiards' && this.billiardsMode === '2p')
+            ? '2P HOTSEAT 8-BALL · MOUSE AIM · PULL BACK & RELEASE · SPIN CONTROL'
+            : (cur.controls || '');
     }
     this.menuBackdrop?.setSelectedIndex(this.selectedIndex);
   }
@@ -1358,6 +1454,10 @@ class ArcadeLauncher {
           this.syncMenuSelection(false);
         } else if (cur?.id === 'marble' && (pad.just('b') || pad.just('l2') || pad.just('r2'))) {
           this.marbleMode = this.marbleMode === '1p' ? 'ai' : '1p';
+          this.menuAudio.playMove();
+          this.syncMenuSelection(false);
+        } else if (cur?.id === 'billiards' && (pad.just('b') || pad.just('l2') || pad.just('r2'))) {
+          this.billiardsMode = this.billiardsMode === 'ai' ? '2p' : 'ai';
           this.menuAudio.playMove();
           this.syncMenuSelection(false);
         } else if (pad.just('l2')) {
@@ -1448,6 +1548,9 @@ class ArcadeLauncher {
     }
     if (!demo && id === 'marble') {
       params.mode = this.marbleMode;
+    }
+    if (!demo && id === 'billiards') {
+      params.mode = this.billiardsMode;
     }
 
     if (this.iframe) {

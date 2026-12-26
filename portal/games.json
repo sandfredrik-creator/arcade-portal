@@ -117,5 +117,19 @@
     "defaultHiScore": 0,
     "controls": "MOUSE / ARROWS MOVE · CLICK / SPACE FIRE · V VIEW · M BGM · G CRT",
     "hasModeSelector": false
+  },
+  {
+    "id": "billiards",
+    "num": "10",
+    "name": "BILLIARDS",
+    "title": "8-BALL BILLIARDS",
+    "tileClass": "tile-bil",
+    "nameClass": "brass",
+    "url": "games/billiards/index.html",
+    "hiScoreKey": "iso_billiards_hiscore_v1",
+    "defaultHiScore": 0,
+    "controls": "MOUSE AIM · DRAG BACK & RELEASE SHOOT · SPIN WIDGET · C CAM · G CRT",
+    "hasModeSelector": true,
+    "modes": ["ai", "2p"]
   }
 ]
