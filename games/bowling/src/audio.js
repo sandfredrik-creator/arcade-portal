@@ -9,6 +9,8 @@ import {
 } from '../../../shared/audio/cabinetAudio.js';
 
 const SFX_FILES = {
+  bowlRoll: 'bowl_roll.ogg',
+  bowlStrike: ['bowling_strike_0.wav', 'bowling_strike_1.wav', 'bowling_strike_2.wav'],
   pinHeavy: ['pin_heavy_0.ogg', 'pin_heavy_1.ogg', 'pin_heavy_2.ogg'],
   pinMed: ['pin_med_0.ogg', 'pin_med_1.ogg', 'pin_med_2.ogg'],
   pinFall: ['pin_fall_0.ogg', 'pin_fall_1.ogg', 'pin_fall_2.ogg'],
@@ -68,6 +70,9 @@ export class BowlingAudio {
     this.rollSource = null;
     this.rollFilter = null;
     this.rollGain = null;
+    this.realRollSource = null;
+    this.realRollGain = null;
+    this.isRollActive = false;
 
     this.bgmRunning = false;
     this.bgmStep = 0;
@@ -155,23 +160,52 @@ export class BowlingAudio {
     this.rollSource.start();
   }
 
+  _startRealRollTrack() {
+    if (this.realRollSource || !this.ctx || !this.buffers.has(SFX_FILES.bowlRoll)) return;
+    const buf = this.buffers.get(SFX_FILES.bowlRoll);
+    this.realRollSource = this.ctx.createBufferSource();
+    this.realRollSource.buffer = buf;
+    this.realRollSource.loop = true;
+    this.realRollGain = this.ctx.createGain();
+    this.realRollGain.gain.value = 0;
+    this.realRollSource.connect(this.realRollGain);
+    this.realRollGain.connect(this.sfxGain);
+    this.realRollSource.start();
+  }
+
   updateRollHum(active, speed = 0, inGutter = false) {
     if (!this.ctx || !this.rollGain || this.muted || this.ctx.state !== 'running') {
       if (this.rollGain && this.ctx) {
         this.rollGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
       }
+      if (this.realRollGain && this.ctx) {
+        this.realRollGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+      }
       return;
     }
+
+    if (!this.realRollSource && this.buffers.has(SFX_FILES.bowlRoll)) {
+      this._startRealRollTrack();
+    }
+
     const now = this.ctx.currentTime;
     if (!active || speed < 0.8) {
-      this.rollGain.gain.setTargetAtTime(0, now, 0.06);
+      this.rollGain.gain.setTargetAtTime(0, now, 0.05);
+      if (this.realRollGain) this.realRollGain.gain.setTargetAtTime(0, now, 0.05);
       return;
     }
-    const norm = Math.min(1, speed / 13.5);
-    const targetGain = (inGutter ? 0.16 : 0.24) * norm;
-    const freq = inGutter ? 90 + norm * 140 : 120 + norm * 240;
-    this.rollFilter.frequency.setTargetAtTime(freq, now, 0.05);
-    this.rollGain.gain.setTargetAtTime(targetGain, now, 0.04);
+
+    const norm = Math.min(1, speed / 14.5);
+    if (this.realRollGain && this.realRollSource) {
+      // Blend real recorded alley rolling audio + subtle sub-bass heavy resonance
+      this.realRollSource.playbackRate.setTargetAtTime(0.84 + norm * 0.34, now, 0.06);
+      this.realRollGain.gain.setTargetAtTime((inGutter ? 0.28 : 0.68) * norm, now, 0.04);
+      this.rollFilter.frequency.setTargetAtTime(95 + norm * 110, now, 0.05);
+      this.rollGain.gain.setTargetAtTime((inGutter ? 0.14 : 0.22) * norm, now, 0.04);
+    } else {
+      this.rollFilter.frequency.setTargetAtTime(inGutter ? 90 + norm * 140 : 120 + norm * 240, now, 0.05);
+      this.rollGain.gain.setTargetAtTime((inGutter ? 0.16 : 0.26) * norm, now, 0.04);
+    }
   }
 
   setMuted(muted) {
@@ -239,12 +273,22 @@ export class BowlingAudio {
     });
   }
 
+  playDeckStrikeCrash(intensity = 0.85, x = 0) {
+    const pan = Math.max(-0.6, Math.min(0.6, x * 1.0));
+    const idx = Math.floor(Math.random() * SFX_FILES.bowlStrike.length);
+    this.playBuffer(SFX_FILES.bowlStrike[idx], {
+      gain: 0.45 + Math.min(1, intensity) * 0.45,
+      rate: 0.94 + Math.random() * 0.12,
+      pan,
+    });
+  }
+
   playPinHit(intensity = 0.7, x = 0, isFloorDrop = false) {
     const pan = Math.max(-0.7, Math.min(0.7, x * 1.1));
     if (isFloorDrop) {
       const pick = SFX_FILES.pinFall[Math.floor(Math.random() * SFX_FILES.pinFall.length)];
       this.playBuffer(pick, {
-        gain: 0.28 + intensity * 0.25,
+        gain: 0.24 + intensity * 0.22,
         rate: 0.95 + Math.random() * 0.25,
         pan,
       });
@@ -254,20 +298,10 @@ export class BowlingAudio {
     const pool = intensity > 0.55 ? SFX_FILES.pinHeavy : SFX_FILES.pinMed;
     const pick = pool[Math.floor(Math.random() * pool.length)];
     this.playBuffer(pick, {
-      gain: 0.36 + intensity * 0.45,
-      rate: 0.96 + Math.random() * 0.26,
+      gain: 0.26 + intensity * 0.34,
+      rate: 0.96 + Math.random() * 0.24,
       pan,
     });
-
-    if (intensity > 0.6) {
-      const crack = SFX_FILES.pinCrack[Math.floor(Math.random() * SFX_FILES.pinCrack.length)];
-      this.playBuffer(crack, {
-        gain: 0.24 + intensity * 0.25,
-        rate: 1.05 + Math.random() * 0.2,
-        pan,
-        delay: 0.015,
-      });
-    }
   }
 
   playPinsetterSweep() {

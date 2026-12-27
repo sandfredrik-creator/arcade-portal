@@ -13,8 +13,8 @@ import {
   PIT_Z,
 } from './constants.js';
 
-const BALL_MASS = 7.0;
-const PIN_MASS = 1.56;
+const BALL_MASS = 16.0;
+const PIN_MASS = 1.45;
 const HALF_LANE = LANE_WIDTH * 0.5;
 const GUTTER_CENTER_X = HALF_LANE + GUTTER_WIDTH * 0.5;
 const KICKBACK_HALF_W = HALF_LANE + 0.04;
@@ -71,6 +71,7 @@ export class BowlingPhysics {
     this.rollTimer = 0;
     this.postDeckTimer = 0;
     this.settleDone = false;
+    this.deckCrashPlayed = false;
     this.rollSpeedPeak = 0;
   }
 
@@ -135,15 +136,15 @@ export class BowlingPhysics {
 
   launchBall({ startX = 0, aimAngle = 0, power = 0.8, spin = 0 }) {
     const clampedPower = Math.max(0.28, Math.min(1.0, power));
-    // Speed ~ 6.8 m/s (slow) to 13.8 m/s (fast strike throw)
-    const speed = 6.6 + clampedPower * 7.2;
+    // Heavy 16-lb ball speed ~ 7.4 m/s to 15.0 m/s forward drive
+    const speed = 7.4 + clampedPower * 7.6;
 
     this.ball.active = true;
     this.ball.x = Math.max(-0.46, Math.min(0.46, startX));
-    this.ball.y = BALL_RADIUS + 0.045; // Subtle loft release above approach
+    this.ball.y = BALL_RADIUS + 0.042;
     this.ball.z = 0.35;
     this.ball.vx = Math.sin(aimAngle) * speed;
-    this.ball.vy = 0.35;
+    this.ball.vy = 0.22;
     this.ball.vz = -Math.cos(aimAngle) * speed;
     this.ball.spinY = Math.max(-24, Math.min(24, spin));
     this.ball.inGutter = false;
@@ -156,6 +157,7 @@ export class BowlingPhysics {
     this.rollTimer = 0;
     this.postDeckTimer = 0;
     this.settleDone = false;
+    this.deckCrashPlayed = false;
     this.rollSpeedPeak = speed;
     for (const p of this.pins) p.knockedThisRoll = false;
   }
@@ -198,18 +200,18 @@ export class BowlingPhysics {
 
     if (b.hitCooldown > 0) b.hitCooldown -= h;
 
-    // Vertical gravity & maple lane loft bounce
-    b.vy -= 14.5 * h;
+    // Heavy vertical gravity & solid maple lane drop
+    b.vy -= 19.5 * h;
     b.y += b.vy * h;
 
-    const floorY = b.inGutter ? BALL_RADIUS - 0.056 : BALL_RADIUS;
+    const floorY = b.inPit ? BALL_RADIUS - 0.16 : b.inGutter ? BALL_RADIUS - 0.056 : BALL_RADIUS;
     if (b.y <= floorY) {
-      if (!b.dropped && b.vy < -0.5) {
+      if (!b.dropped && b.vy < -0.45) {
         b.dropped = true;
-        this.cb.onBallDrop?.(Math.min(1, Math.abs(b.vy) / 3.5), b.x);
+        this.cb.onBallDrop?.(Math.min(1, Math.abs(b.vy) / 3.2), b.x);
       }
       b.y = floorY;
-      b.vy = Math.abs(b.vy) > 0.9 ? -b.vy * 0.24 : 0;
+      b.vy = Math.abs(b.vy) > 1.1 ? -b.vy * 0.16 : 0;
     }
 
     if (!b.inGutter && !b.inPit) {
@@ -243,6 +245,11 @@ export class BowlingPhysics {
       b.vz *= Math.max(0, 1 - 0.18 * h);
     }
 
+    // Never allow ball forward velocity to reverse (+Z bounce-back) before pit
+    if (!b.inPit) {
+      b.vz = Math.min(b.vz, -2.2);
+    }
+
     b.x += b.vx * h;
     b.z += b.vz * h;
 
@@ -255,18 +262,18 @@ export class BowlingPhysics {
       b.enteredDeck = true;
     }
 
-    // Back pit cushion curtain & pit drop
+    // Back pit cushion curtain absorbs heavy ball completely — NEVER bounce back onto deck!
     if (b.z <= PIT_Z) {
       if (!b.inPit) {
         b.inPit = true;
-        b.vy = -1.2;
-        b.vz *= -0.18;
-        b.vx *= 0.25;
+        b.vy = -1.6;
+        b.vz = 0;
+        b.vx *= 0.15;
       }
-      b.z = Math.max(PIT_Z - 0.35, b.z);
-      b.vx *= Math.max(0, 1 - 5.0 * h);
-      b.vz *= Math.max(0, 1 - 5.0 * h);
-      b.active = Math.hypot(b.vx, b.vz) > 0.25;
+      b.z = Math.max(PIT_Z - 0.22, Math.min(PIT_Z, b.z));
+      b.vz = 0;
+      b.vx *= Math.max(0, 1 - 12.0 * h);
+      b.active = b.y > BALL_RADIUS - 0.13 || Math.abs(b.vy) > 0.2;
     }
   }
 
@@ -369,41 +376,45 @@ export class BowlingPhysics {
       const nz = dz / dist;
       const overlap = minDist - dist;
 
-      // Separate weighted inversely by mass
+      // Separate almost entirely by knocking the pin clear — heavy ball is never pushed backward
       const invBM = 1 / BALL_MASS;
       const invPM = 1 / PIN_MASS;
       const invSum = invBM + invPM;
-      p.x += nx * overlap * (invPM / invSum);
-      p.z += nz * overlap * (invPM / invSum);
-      b.x -= nx * overlap * (invBM / invSum);
-      b.z -= nz * overlap * (invBM / invSum);
+      p.x += nx * overlap * 0.96;
+      p.z += nz * overlap * 0.96;
+      b.x -= nx * overlap * 0.04;
 
       const rvx = p.vx - b.vx;
       const rvz = p.vz - b.vz;
       const relN = rvx * nx + rvz * nz;
       if (relN < 0) {
-        const restitution = 0.72;
+        const restitution = 0.82;
         const j = (-(1 + restitution) * relN) / invSum;
-        const pinScale = 1.0 + Math.abs(b.spinY) * 0.012;
+        const pinScale = 1.12 + Math.abs(b.spinY) * 0.015;
         p.vx += j * nx * invPM * pinScale;
         p.vz += j * nz * invPM * pinScale;
-        b.vx -= j * nx * invBM * 0.52;
-        b.vz -= j * nz * invBM * 0.52;
+
+        // Heavy ball plows straight through: subtle lateral nudge only, guaranteed strong forward momentum
+        b.vx -= j * nx * invBM * 0.32;
+        b.vz = Math.min(b.vz + Math.max(0, -j * nz * invBM * 0.16), -Math.max(3.5, this.rollSpeedPeak * 0.62));
 
         // Add tangential pin spin/scatter from ball curve
         const tx = -nz;
         const tz = nx;
-        const spinKick = b.spinY * 0.055;
+        const spinKick = b.spinY * 0.065;
         p.vx += tx * spinKick;
         p.vz += tz * spinKick;
-        p.yawVel += (Math.random() - 0.5) * 18 + b.spinY * 0.45;
+        p.yawVel += (Math.random() - 0.5) * 20 + b.spinY * 0.5;
 
         const impactSpeed = Math.abs(relN);
         p.tiltDirX = nx;
         p.tiltDirZ = nz;
-        p.tiltVel += Math.min(18, impactSpeed * 2.1);
+        p.tiltVel += Math.min(20, impactSpeed * 2.35);
 
-        if (p.hitSoundCooldown <= 0 && impactSpeed > 0.45) {
+        if (!this.deckCrashPlayed && impactSpeed > 1.2) {
+          this.deckCrashPlayed = true;
+          this.cb.onDeckCrash?.(Math.min(1, impactSpeed / 12), b.x);
+        } else if (p.hitSoundCooldown <= 0 && impactSpeed > 0.45) {
           p.hitSoundCooldown = 0.07;
           this.cb.onPinHit?.(Math.min(1, impactSpeed / 11), p.x, false);
         }

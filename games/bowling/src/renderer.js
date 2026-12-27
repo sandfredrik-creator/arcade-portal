@@ -245,6 +245,7 @@ export class BowlingRenderer {
     this.pinsetterSweeping = false;
     this.flashTimer = 0;
     this.flashColor = new THREE.Color(0xfbbf24);
+    this.thudAmt = 0;
 
     this._buildLights();
     this._buildBowlingHall();
@@ -621,6 +622,10 @@ export class BowlingRenderer {
     this.flashTimer = 1.6;
   }
 
+  triggerHeavyThud(amt = 0.5) {
+    this.thudAmt = Math.max(this.thudAmt, Math.min(1, amt));
+  }
+
   setBallStyle(idx) {
     const tex = this.ballTextures[idx % this.ballTextures.length];
     if (tex && this.ballMat) {
@@ -817,6 +822,10 @@ export class BowlingRenderer {
     }
 
     this.camera.position.lerp(targetPos, Math.min(1, dt * 4.5));
+    if (this.thudAmt > 0.001) {
+      this.camera.position.y += Math.sin(this.thudAmt * 38) * this.thudAmt * 0.022;
+      this.thudAmt = Math.max(0, this.thudAmt - dt * 4.5);
+    }
     if (!this._lookVec) this._lookVec = targetLook.clone();
     this._lookVec.lerp(targetLook, Math.min(1, dt * 6.0));
     this.camera.lookAt(this._lookVec);

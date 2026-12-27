@@ -32,7 +32,14 @@ export class BowlingGame {
     this.lastOutcome = null;
 
     this.physics = new BowlingPhysics({
-      onBallDrop: (intensity, x) => this.audio.playBallDrop(intensity, x),
+      onBallDrop: (intensity, x) => {
+        this.audio.playBallDrop(intensity, x);
+        this.renderer.triggerHeavyThud(intensity * 0.45);
+      },
+      onDeckCrash: (intensity, x) => {
+        this.audio.playDeckStrikeCrash(intensity, x);
+        this.renderer.triggerHeavyThud(intensity * 0.7);
+      },
       onGutterEnter: (side) => {
         this.audio.playGutterEnter(side);
         this.renderer.triggerFlash(0xf43f5e);
