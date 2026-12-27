@@ -11,10 +11,6 @@ import {
 const SFX_FILES = {
   bowlRoll: 'bowl_roll.ogg',
   bowlStrike: ['bowling_strike_0.wav', 'bowling_strike_1.wav', 'bowling_strike_2.wav'],
-  pinHeavy: ['pin_heavy_0.ogg', 'pin_heavy_1.ogg', 'pin_heavy_2.ogg'],
-  pinMed: ['pin_med_0.ogg', 'pin_med_1.ogg', 'pin_med_2.ogg'],
-  pinFall: ['pin_fall_0.ogg', 'pin_fall_1.ogg', 'pin_fall_2.ogg'],
-  pinCrack: ['pin_crack_0.ogg', 'pin_crack_1.ogg'],
   rollRumble: 'roll_rumble.wav',
   laneSlide: 'lane_slide.wav',
   ballDrop: 'ball_drop.wav',
@@ -73,6 +69,8 @@ export class BowlingAudio {
     this.realRollSource = null;
     this.realRollGain = null;
     this.isRollActive = false;
+    this.lastDeckCrashTime = 0;
+    this.lastPinHitTime = 0;
 
     this.bgmRunning = false;
     this.bgmStep = 0;
@@ -224,7 +222,7 @@ export class BowlingAudio {
     }
   }
 
-  playBuffer(file, { gain = 0.65, rate = 1.0, pan = 0, delay = 0 } = {}) {
+  playBuffer(file, { gain = 0.65, rate = 1.0, pan = 0, delay = 0, offset = 0, duration = null } = {}) {
     if (this.muted) return;
     this.unlock();
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -239,6 +237,10 @@ export class BowlingAudio {
     g.gain.value = gain;
 
     const startTime = this.ctx.currentTime + delay;
+    if (duration !== null) {
+      g.gain.setValueAtTime(gain, startTime);
+      g.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+    }
     if (this.ctx.createStereoPanner) {
       const panner = this.ctx.createStereoPanner();
       panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
@@ -249,7 +251,11 @@ export class BowlingAudio {
       src.connect(g);
       g.connect(this.sfxGain);
     }
-    src.start(startTime);
+    if (duration !== null) {
+      src.start(startTime, offset, duration);
+    } else {
+      src.start(startTime, offset);
+    }
   }
 
   playBallDrop(intensity = 0.7, x = 0) {
@@ -274,33 +280,30 @@ export class BowlingAudio {
   }
 
   playDeckStrikeCrash(intensity = 0.85, x = 0) {
+    this.lastDeckCrashTime = performance.now();
     const pan = Math.max(-0.6, Math.min(0.6, x * 1.0));
-    const idx = Math.floor(Math.random() * SFX_FILES.bowlStrike.length);
+    const idx = intensity > 0.72 ? (Math.random() > 0.45 ? 2 : 1) : intensity > 0.45 ? 1 : 0;
     this.playBuffer(SFX_FILES.bowlStrike[idx], {
-      gain: 0.45 + Math.min(1, intensity) * 0.45,
-      rate: 0.94 + Math.random() * 0.12,
+      gain: 0.55 + Math.min(1, intensity) * 0.4,
+      rate: 0.95 + Math.random() * 0.1,
       pan,
     });
   }
 
   playPinHit(intensity = 0.7, x = 0, isFloorDrop = false) {
-    const pan = Math.max(-0.7, Math.min(0.7, x * 1.1));
-    if (isFloorDrop) {
-      const pick = SFX_FILES.pinFall[Math.floor(Math.random() * SFX_FILES.pinFall.length)];
-      this.playBuffer(pick, {
-        gain: 0.24 + intensity * 0.22,
-        rate: 0.95 + Math.random() * 0.25,
-        pan,
-      });
-      return;
-    }
+    // Do not layer synthetic/stick floor drops on top of real recorded pin strike scatter
+    if (isFloorDrop) return;
+    const now = performance.now();
+    if (now - this.lastDeckCrashTime < 380 || now - this.lastPinHitTime < 140) return;
+    this.lastPinHitTime = now;
 
-    const pool = intensity > 0.55 ? SFX_FILES.pinHeavy : SFX_FILES.pinMed;
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    this.playBuffer(pick, {
-      gain: 0.26 + intensity * 0.34,
-      rate: 0.96 + Math.random() * 0.24,
+    const pan = Math.max(-0.65, Math.min(0.65, x * 1.0));
+    this.playBuffer(SFX_FILES.bowlStrike[0], {
+      gain: 0.18 + Math.min(1, intensity) * 0.22,
+      rate: 0.96 + Math.random() * 0.14,
       pan,
+      offset: 0.02,
+      duration: 0.26,
     });
   }
 

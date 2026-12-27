@@ -24,10 +24,10 @@
 - **Bowling Ball Rolling & Strike Recordings (OpenGameArt / Freesound)**  
   - `qubodup-bowling-roll` (**qubodup**, **CC0 1.0 Public Domain** — https://opengameart.org/content/bowling-ball-rolling) used as `bowl_roll.ogg`
   - `juskiddink-bowling-strike` (**juskiddink** & **qubodup**, **CC-BY-SA 3.0** via Freesound #82358 & #82359 — https://opengameart.org/content/bowling-strike-hit) used as `bowling_strike_0..2.wav`
-- **Kenney Impact Sounds + Wyzowl sfx-kit + Lavender CC0 Wood-Metal SFX**  
+- **Wyzowl sfx-kit (Robj1925/free-sfx-library)**  
   License: **CC0 1.0 Universal (Public Domain)**  
-  Sources: https://github.com/Boyquotes/kenney-impact-sounds-for-godot and https://github.com/Robj1925/free-sfx-library  
-  Used in **Bowling Pro 3D** (`games/bowling/assets/sfx/`): secondary pin scatter (`pin_heavy_0..2.ogg`, `pin_med_0..2.ogg`, `pin_fall_0..2.ogg`), maple lane drop/gutter (`ball_drop.wav`, `gutter_thud.wav`), pinsetter sweep (`pinsetter_latch.wav`, `pinsetter_sweep.wav`), and celebratory/comic alley screen cues (`applause_big.wav`, `fireworks.wav`, `confetti.wav`, `strike_fanfare.wav`, `spare_sparkle.wav`, `fail_deflate.wav`, `fail_wobble.wav`).
+  Source: https://github.com/Robj1925/free-sfx-library  
+  Used in **Bowling Pro 3D** (`games/bowling/assets/sfx/`): maple lane ball drop/gutter (`ball_drop.wav`, `gutter_thud.wav`, `roll_rumble.wav`, `lane_slide.wav`), pinsetter sweep (`pinsetter_latch.wav`, `pinsetter_sweep.wav`), and celebratory/comic alley screen cues (`applause_big.wav`, `fireworks.wav`, `confetti.wav`, `strike_fanfare.wav`, `spare_sparkle.wav`, `fail_deflate.wav`, `fail_wobble.wav`).
 
 ## Sprites & Game Engine
 - Custom high-resolution procedural sprite library and classic 1980 arcade rules engine written specifically for **ISO PAC-MAN 3D**.
