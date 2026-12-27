@@ -21,6 +21,10 @@
   License: **CC0 1.0 Universal (Public Domain)**  
   Source: https://github.com/sgossner/VCSL  
   Used in 8-Ball Billiards (`games/billiards/assets/sfx/`) alongside **Kenney Impact Sounds & Interface Sounds (CC0 1.0)**: `ball_hit_1.wav` (`Claves1_Hit_v2_rr1_Mid.wav`), `ball_hit_2.wav` (`Claves2_Hit_v2_rr1_Mid.wav`), `ball_hit_3.wav` (`Claves2_Hit_v3_rr1_Mid.wav`), `cue_tip.wav` (`wood_click_mp.wav`), `cue_strike.wav` (`impactWood_light_002.wav`), `cushion.wav` (`impactSoft_heavy_002.wav`), `pocket_drop.wav` (`impactWood_heavy_001.wav`), `pocket_jaw.wav` (`impactSoft_medium_001.wav`), `ball_soft.wav` (`impactGeneric_light_002.wav`), `chalk.wav` (`scratch_001.wav`), `foul.wav` (`drop_002.wav`), and `win.wav` (`confirmation_002.wav`).
+- **Kenney Impact Sounds + Wyzowl sfx-kit + Lavender CC0 Wood-Metal SFX**  
+  License: **CC0 1.0 Universal (Public Domain)**  
+  Sources: https://github.com/Boyquotes/kenney-impact-sounds-for-godot and https://github.com/Robj1925/free-sfx-library  
+  Used in **Bowling Pro 3D** (`games/bowling/assets/sfx/`): hardwood pin collisions (`pin_heavy_0..2.ogg`, `pin_med_0..2.ogg`, `pin_fall_0..2.ogg`, `pin_crack_0..1.ogg`), maple lane ball roll/drop/gutter (`roll_rumble.wav`, `lane_slide.wav`, `ball_drop.wav`, `gutter_thud.wav`), pinsetter sweep (`pinsetter_latch.wav`, `pinsetter_sweep.wav`), and celebratory/comic alley screen cues (`applause_big.wav`, `fireworks.wav`, `confetti.wav`, `strike_fanfare.wav`, `spare_sparkle.wav`, `fail_deflate.wav`, `fail_wobble.wav`).
 
 ## Sprites & Game Engine
 - Custom high-resolution procedural sprite library and classic 1980 arcade rules engine written specifically for **ISO PAC-MAN 3D**.

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#090d16" />
+  <title>BOWLING PRO 3D — ISO ARCADE 3D</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="arcade-shell">
+    <section id="canvas-wrap">
+      <canvas id="game-canvas" aria-label="Bowling Pro 3D Alley"></canvas>
+    </section>
+
+    <div class="cabinet-crt-overlay" aria-hidden="true"></div>
+
+    <!-- Top TV Broadcast Bowling Scoreboard HUD -->
+    <header id="hud-top">
+      <div class="scoreboard-panel">
+        <div class="player-tabs-row">
+          <div id="player-tabs" class="player-tabs"></div>
+          <div class="meta-pills">
+            <span id="hud-high" class="meta-pill gold">HI 000</span>
+            <span id="hud-callout" class="callout-pill hidden">STRIKE!</span>
+          </div>
+        </div>
+        <div id="frames-grid" class="frames-grid" aria-label="10-Frame Bowling Scoreboard"></div>
+      </div>
+    </header>
+
+    <!-- Bowler Aim / Spin / Power Dock (visible on human aiming turn) -->
+    <section id="bowler-dock" class="bowler-dock hidden" aria-label="Bowler Controls">
+      <div class="dock-row">
+        <button id="btn-step-left" class="dock-btn" type="button" title="Move Left (Left Arrow / A)">&#9664;</button>
+        <div class="spin-wrap">
+          <span class="dock-label">HOOK SPIN</span>
+          <input id="input-spin" type="range" min="-18" max="18" step="0.5" value="4.5" aria-label="Hook Spin" />
+        </div>
+        <button id="btn-step-right" class="dock-btn" type="button" title="Move Right (Right Arrow / D)">&#9654;</button>
+      </div>
+      <div class="dock-row">
+        <div class="power-meter-wrap">
+          <div class="power-meter-track">
+            <div id="power-meter-fill" class="power-meter-fill" style="width: 82%"></div>
+          </div>
+        </div>
+        <button id="btn-throw-hold" class="dock-btn throw" type="button" title="Hold &amp; Release to Throw (or Space / Swipe up on lane)">HOLD &amp; THROW</button>
+        <button id="btn-ball-style" class="dock-btn ball" type="button" title="Cycle Bowling Ball Color">COBALT STORM</button>
+      </div>
+    </section>
+
+    <!-- Bottom-Left Arcade Cabinet Controls -->
+    <nav class="hud-controls" aria-label="Cabinet controls">
+      <button id="btn-arcade" class="util-btn menu-link" type="button" title="Arcade Menu">MENU</button>
+      <span id="gamepad-badge" class="util-tag hidden">PAD</span>
+      <button id="btn-cam" class="util-btn" type="button" title="Cycle Camera (C)">CAM FOLLOW</button>
+      <button id="btn-theme" class="util-btn" type="button" title="Switch Alley Lighting (T)">ALLEY CLASSIC</button>
+      <button id="btn-crt" class="util-btn" type="button" title="Toggle CRT scanlines (G)">CRT OFF</button>
+      <button id="btn-music" class="util-btn" type="button" title="Toggle music (M)">BGM ON</button>
+      <button id="btn-mute" class="util-btn" type="button" title="Toggle SFX (N)">SFX ON</button>
+      <button id="btn-pause" class="util-btn" type="button" title="Pause (P)">PAUSE</button>
+    </nav>
+
+    <!-- Attract / Match Setup Overlay -->
+    <section id="overlay-title" class="attract-overlay active">
+      <div class="attract-card">
+        <h1 class="attract-title">BOWLING <span>PRO 3D</span></h1>
+        <p class="attract-sub">10-PIN PHYSICS · OIL PATTERN HOOK · ALLEY JUMBOTRON FX</p>
+
+        <div class="setup-group">
+          <span class="setup-label">PLAYERS &amp; AI OPPONENTS</span>
+          <div id="mode-pills" class="mode-pills">
+            <button class="mode-pill" data-mode="1p" type="button">1P SOLO</button>
+            <button class="mode-pill" data-mode="ai-easy" type="button">VS ROOKIE AI</button>
+            <button class="mode-pill active" data-mode="ai-pro" type="button">VS PRO AI</button>
+            <button class="mode-pill" data-mode="ai-champ" type="button">VS CHAMP AI</button>
+            <button class="mode-pill" data-mode="2p" type="button">2P PASS &amp; PLAY</button>
+            <button class="mode-pill" data-mode="3p" type="button">3P PASS &amp; PLAY</button>
+            <button class="mode-pill" data-mode="4p" type="button">4P PASS &amp; PLAY</button>
+          </div>
+        </div>
+
+        <div class="setup-group">
+          <span class="setup-label">ALLEY ATMOSPHERE</span>
+          <div id="theme-pills" class="mode-pills">
+            <button class="mode-pill active" data-alley="classic" type="button">CLASSIC HARDWOOD</button>
+            <button class="mode-pill" data-alley="cosmic" type="button">COSMIC BLACKLIGHT</button>
+          </div>
+        </div>
+
+        <button id="btn-start" class="attract-prompt" type="button">LACE UP &amp; BOWL!</button>
+        <p class="attract-hint">SWIPE/FLICK ON LANE · ARROWS + Q/E + Z/X + SPACE · GAMEPAD</p>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay">
+      <div class="arcade-screen">
+        <h2 class="arcade-heading">PAUSED</h2>
+        <div class="arcade-actions">
+          <button id="btn-resume" class="arcade-btn primary" type="button">RESUME</button>
+          <button id="btn-restart-pause" class="arcade-btn" type="button">NEW GAME</button>
+          <button id="btn-pause-menu" class="arcade-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over / Final Standings Overlay -->
+    <section id="overlay-gameover" class="overlay">
+      <div class="arcade-screen wide">
+        <h2 id="go-winner" class="arcade-heading gold">FINAL STANDINGS</h2>
+        <div id="go-standings" class="standings-list"></div>
+        <div class="arcade-actions">
+          <button id="btn-play-again" class="arcade-btn primary" type="button">BOWL AGAIN</button>
+          <button id="btn-go-menu" class="arcade-btn" type="button">SETUP / MENU</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

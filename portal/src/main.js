@@ -151,11 +151,11 @@ class ArcadeMenuBackdrop {
     this.scene.add(this.uriStage);
     this.stages.push(this.uriStage);
 
-    this.defStage = new THREE.Group();
-    this.defStage.position.set(1.0, 0, -0.40);
-    this.buildDefenderShowcase(this.defStage);
-    this.scene.add(this.defStage);
-    this.stages.push(this.defStage);
+    this.bowlStage = new THREE.Group();
+    this.bowlStage.position.set(1.0, 0, -0.40);
+    this.buildBowlingShowcase(this.bowlStage);
+    this.scene.add(this.bowlStage);
+    this.stages.push(this.bowlStage);
 
     this.mcStage = new THREE.Group();
     this.mcStage.position.set(3.0, 0, -0.20);
@@ -628,74 +628,61 @@ class ArcadeMenuBackdrop {
     this.menuManta = manta;
   }
 
-  buildDefenderShowcase(parent) {
+  buildBowlingShowcase(parent) {
     this.addPedestal(parent, 0xa84014, 0x451406, 0xff9a2e);
 
-    const ridgeMat = new THREE.MeshStandardMaterial({
-      color: 0x5c2614,
-      emissive: 0x3b1206,
-      roughness: 0.55,
-      metalness: 0.25,
-      flatShading: true,
+    const laneMat = new THREE.MeshStandardMaterial({
+      color: 0xd8a86c,
+      roughness: 0.24,
+      metalness: 0.08,
     });
-    const edgeMat = new THREE.LineBasicMaterial({ color: 0xff9a2e, transparent: true, opacity: 0.9 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xeaf2ff, emissive: 0x1a2844, metalness: 0.85, roughness: 0.14 });
-    const cyanMat = new THREE.MeshStandardMaterial({ color: 0x4ef6ff, emissive: 0x16b8ff, emissiveIntensity: 1.15, roughness: 0.12 });
-    const landerMat = new THREE.MeshStandardMaterial({ color: 0x3ee878, emissive: 0x0e6e32, emissiveIntensity: 0.8, roughness: 0.25, metalness: 0.4 });
+    const lane = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 1.56), laneMat);
+    lane.position.set(0, 0.36, 0);
+    parent.add(lane);
 
-    // Jagged 2.5D Neon-Edged Alien Mountain Peaks across the pedestal!
-    for (const [px, pz, r, h] of [[-0.82, -0.35, 0.52, 0.62], [0.02, -0.52, 0.60, 0.78], [0.82, -0.30, 0.48, 0.55]]) {
-      const geo = new THREE.ConeGeometry(r, h, 4);
-      const peak = new THREE.Group();
-      peak.add(new THREE.Mesh(geo, ridgeMat), new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
-      peak.position.set(px, 0.32 + h * 0.5, pz);
-      peak.rotation.y = px;
-      parent.add(peak);
+    // Side gutters
+    const gutMat = new THREE.MeshStandardMaterial({ color: 0x181c28, roughness: 0.35 });
+    for (const sx of [-1, 1]) {
+      const g = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.05, 1.56), gutMat);
+      g.position.set(sx * 0.40, 0.34, 0);
+      parent.add(g);
     }
 
-    // Iconic Metallic Chrome Williams Defender Needle-Nose Starfighter!
-    const ship = new THREE.Group();
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.38, 4), chromeMat);
-    nose.rotation.z = -Math.PI / 2;
-    nose.position.set(0.24, 0, 0);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.18, 0.34), chromeMat);
-    body.position.set(-0.24, 0, 0);
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.08), new THREE.MeshStandardMaterial({ color: 0xff3b4e, emissive: 0x7a0d1a }));
-    fin.position.set(-0.34, 0.16, 0);
-    const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), cyanMat);
-    canopy.scale.set(1.5, 0.7, 0.75);
-    canopy.position.set(0.02, 0.11, 0);
-    const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.11, 0.52, 10),
-      new THREE.MeshBasicMaterial({ color: 0xffe229, transparent: true, opacity: 0.9 })
-    );
-    flame.rotation.z = Math.PI / 2;
-    flame.position.set(-0.84, 0, 0);
-    ship.add(nose, body, fin, canopy, flame);
-    ship.position.set(-0.18, 1.42, 0.34);
-    ship.rotation.set(0.08, -0.24, 0.06);
-    parent.add(ship);
-    this.menuDefender = ship;
-    this.menuDefFlame = flame;
+    // Mini crimson foul line
+    const foul = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.01, 0.04), new THREE.MeshBasicMaterial({ color: 0xff3b4e }));
+    foul.position.set(0, 0.405, 0.56);
+    parent.add(foul);
 
-    // Hovering Emerald Lander UFO with Translucent Tractor Beam lifting a Humanoid!
-    const lander = new THREE.Group();
-    const dome = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), landerMat);
-    dome.scale.set(1.2, 0.78, 1.2);
-    const beam = new THREE.Mesh(
-      new THREE.ConeGeometry(0.28, 0.75, 14, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x48ff94, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+    // 10 Miniature Ivory Pins with Crimson Neck Bands in a tight 4-row triangle
+    const pinMat = new THREE.MeshStandardMaterial({ color: 0xf8f3e8, roughness: 0.22 });
+    const bandMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+    const rows = [
+      [0, -0.40],
+      [-0.08, -0.48], [0.08, -0.48],
+      [-0.16, -0.56], [0, -0.56], [0.16, -0.56],
+      [-0.24, -0.64], [-0.08, -0.64], [0.08, -0.64], [0.24, -0.64],
+    ];
+    for (const [px, pz] of rows) {
+      const pg = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.036, 0.24, 10), pinMat);
+      body.position.y = 0.12;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), pinMat);
+      head.position.y = 0.24;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.025, 10), bandMat);
+      band.position.y = 0.19;
+      pg.add(body, head, band);
+      pg.position.set(px, 0.40, pz);
+      parent.add(pg);
+    }
+
+    // Gleaming Cobalt Bowling Ball rolling along miniature lane!
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 18, 14),
+      new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x0b2a7a, roughness: 0.12, metalness: 0.25 })
     );
-    beam.position.y = -0.45;
-    const hum = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.06, 0.14, 4, 8),
-      new THREE.MeshStandardMaterial({ color: 0xff4eb8, emissive: 0x7a1252 })
-    );
-    hum.position.y = -0.56;
-    lander.add(dome, beam, hum);
-    lander.position.set(0.76, 1.66, -0.18);
-    parent.add(lander);
-    this.menuLander = lander;
+    ball.position.set(0, 0.54, 0.34);
+    parent.add(ball);
+    this.menuBowlBall = ball;
   }
 
   buildMissileShowcase(parent) {
@@ -945,17 +932,13 @@ class ArcadeMenuBackdrop {
     this.menuManta.position.y = 1.24 + Math.sin(this.time * 4.2) * 0.09;
     this.menuManta.rotation.x = 0.18 + Math.sin(this.time * 3.0) * 0.24;
 
-    this.defStage.rotation.y = Math.cos(this.time * 0.54 + 1.4) * 0.26;
-    if (this.menuDefender) {
-      this.menuDefender.position.y = 1.42 + Math.sin(this.time * 4.4) * 0.10;
-      this.menuDefender.rotation.z = 0.06 + Math.sin(this.time * 3.1) * 0.10;
+    if (this.bowlStage) {
+      this.bowlStage.rotation.y = Math.cos(this.time * 0.54 + 1.4) * 0.26;
     }
-    if (this.menuDefFlame) {
-      this.menuDefFlame.scale.setScalar(0.82 + Math.sin(this.time * 32) * 0.26);
-    }
-    if (this.menuLander) {
-      this.menuLander.position.y = 1.66 + Math.cos(this.time * 3.2) * 0.11;
-      this.menuLander.rotation.y = this.time * 2.1;
+    if (this.menuBowlBall) {
+      const bz = 0.38 - ((this.time * 0.42) % 0.65);
+      this.menuBowlBall.position.set(Math.sin(this.time * 2.2) * 0.08, 0.54, bz);
+      this.menuBowlBall.rotation.x -= 0.08;
     }
     if (this.mcStage) {
       this.mcStage.rotation.y = Math.sin(this.time * 0.52 + 2.4) * 0.28;
@@ -1021,7 +1004,7 @@ const FALLBACK_GAMES = [
   { id: 'arkanoid', num: '03', name: 'ARKANOID', title: 'Isometric Arkanoid', tileClass: 'tile-ark', nameClass: 'cyan', url: 'games/arkanoid/index.html', hiScoreKey: 'iso_arkanoid_hiscore', defaultHiScore: 50000, controls: 'MOUSE / ARROWS STEER · CLICK / SPACE LAUNCH · V VIEW · G CRT', hasModeSelector: false },
   { id: 'asteroids', num: '04', name: 'ASTEROIDS', title: 'ASTEROIDS', tileClass: 'tile-ast', nameClass: 'magenta', url: 'games/asteroids/index.html', hiScoreKey: 'iso_asteroids_3d_highscore_v1', defaultHiScore: 0, controls: 'LEFT/RIGHT ROTATE · UP THRUST · SPACE FIRE · DOWN HYPERSPACE · C CAMERA', hasModeSelector: false },
   { id: 'uridium', num: '05', name: 'URIDIUM', title: 'URIDIUM', tileClass: 'tile-uri', nameClass: 'chrome', url: 'games/uridium/index.html', hiScoreKey: 'iso_uridium_hiscore_v1', defaultHiScore: 0, controls: 'ARROWS / WASD FLY · SPACE FIRE · REVERSE TO BACKLOOP · J STICK · G CRT', hasModeSelector: false },
-  { id: 'defender', num: '06', name: 'DEFENDER', title: 'DEFENDER', tileClass: 'tile-def', nameClass: 'amber', url: 'games/defender/index.html', hiScoreKey: 'iso_defender_hiscore_v1', defaultHiScore: 0, controls: 'ARROWS / WASD THRUST/TURN · SPACE FIRE · X SMART BOMB · H HYPERSPACE', hasModeSelector: false },
+  { id: 'bowling', num: '06', name: 'BOWLING', title: 'BOWLING PRO 3D', tileClass: 'tile-bowl', nameClass: 'amber', url: 'games/bowling/index.html', hiScoreKey: 'iso_bowling_hiscore_v1', defaultHiScore: 0, controls: 'SWIPE / DRAG TO BOWL · ARROWS + SPACE · Z/X SPIN · C CAM · T ALLEY', hasModeSelector: true, modes: ['1p', 'ai-pro', '2p', '3p', '4p'] },
   { id: 'missile', num: '07', name: 'MISSILE', title: 'MISSILE COMMAND', tileClass: 'tile-mc', nameClass: 'emerald', url: 'games/missile/index.html', hiScoreKey: 'iso_missile_hiscore_v1', defaultHiScore: 0, controls: 'MOUSE / ARROWS AIM · CLICK / SPACE FIRE · 1/2/3 SILOS · M BGM · G CRT', hasModeSelector: false },
   { id: 'marble', num: '08', name: 'MARBLE', title: 'MARBLE MADNESS', tileClass: 'tile-mm', nameClass: 'teal', url: 'games/marble/index.html', hiScoreKey: 'iso_marble_hiscore_v1', defaultHiScore: 0, controls: 'DRAG / FLICK TRACKBALL · WASD / ARROWS · C CAM · L LOCK · G CRT', hasModeSelector: true, modes: ['1p', 'ai'] },
   { id: 'invaders', num: '09', name: 'INVADERS', title: 'SPACE INVADERS', tileClass: 'tile-si', nameClass: 'lime', url: 'games/invaders/index.html', hiScoreKey: 'iso_invaders_hiscore_v1', defaultHiScore: 0, controls: 'MOUSE / ARROWS MOVE · CLICK / SPACE FIRE · V VIEW · M BGM · G CRT', hasModeSelector: false },
@@ -1064,6 +1047,7 @@ class ArcadeLauncher {
     this.bombermanAiCount = 3;
     this.marbleMode = '1p';
     this.billiardsMode = 'ai';
+    this.bowlingMode = 'ai-pro';
     this.gamepadPoller = new GamepadPoller();
     this.menuAudio = new CabinetMenuAudio();
 
@@ -1146,6 +1130,30 @@ class ArcadeLauncher {
             e.stopPropagation();
             this.resetIdleTimer();
             this.bombermanAiCount = m === 'multi' ? 'multi' : parseInt(m, 10);
+            this.selectedIndex = idx;
+            this.menuAudio.playMove();
+            this.syncMenuSelection(false);
+          });
+          sel.appendChild(btn);
+        }
+        tile.appendChild(sel);
+      } else if (spec.hasModeSelector && spec.id === 'bowling') {
+        const sel = document.createElement('div');
+        sel.id = 'menu-bw-mode';
+        sel.className = 'ai-selector';
+        sel.setAttribute('aria-label', 'Bowling Mode');
+        const labels = { '1p': '1P', 'ai-pro': 'VS AI', '2p': '2P', '3p': '3P', '4p': '4P' };
+        const modes = spec.modes || ['1p', 'ai-pro', '2p', '3p', '4p'];
+        for (const m of modes) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ai-opt';
+          btn.setAttribute('data-bw', String(m));
+          btn.textContent = labels[String(m)] || String(m).toUpperCase();
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.resetIdleTimer();
+            this.bowlingMode = String(m);
             this.selectedIndex = idx;
             this.menuAudio.playMove();
             this.syncMenuSelection(false);
@@ -1398,6 +1406,9 @@ class ArcadeLauncher {
     document.querySelectorAll('#menu-bil-mode [data-bil]').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-bil') === this.billiardsMode);
     });
+    document.querySelectorAll('#menu-bw-mode [data-bw]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-bw') === this.bowlingMode);
+    });
     const strip = document.getElementById('menu-control-strip');
     if (strip) {
       strip.textContent = (cur.id === 'bomberman' && this.bombermanAiCount === 'multi')
@@ -1450,6 +1461,12 @@ class ArcadeLauncher {
         } else if (cur?.id === 'bomberman' && pad.just('l2')) {
           const idx = Math.max(0, bmModes.indexOf(this.bombermanAiCount));
           this.bombermanAiCount = bmModes[(idx + bmModes.length - 1) % bmModes.length];
+          this.menuAudio.playMove();
+          this.syncMenuSelection(false);
+        } else if (cur?.id === 'bowling' && (pad.just('b') || pad.just('l2') || pad.just('r2'))) {
+          const bwModes = ['1p', 'ai-pro', '2p', '3p', '4p'];
+          const bIdx = Math.max(0, bwModes.indexOf(this.bowlingMode));
+          this.bowlingMode = bwModes[(bIdx + (pad.just('l2') ? bwModes.length - 1 : 1)) % bwModes.length];
           this.menuAudio.playMove();
           this.syncMenuSelection(false);
         } else if (cur?.id === 'marble' && (pad.just('b') || pad.just('l2') || pad.just('r2'))) {
@@ -1551,6 +1568,9 @@ class ArcadeLauncher {
     }
     if (!demo && id === 'billiards') {
       params.mode = this.billiardsMode;
+    }
+    if (!demo && id === 'bowling') {
+      params.mode = this.bowlingMode;
     }
 
     if (this.iframe) {

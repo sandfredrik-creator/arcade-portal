@@ -313,6 +313,8 @@ body.crt-on .cabinet-crt-overlay {
   box-shadow: 0 0 24px rgba(210, 232, 255, 0.38), inset 0 0 18px rgba(210, 232, 255, 0.12);
 }
 
+.menu-tile.tile-bowl.selected,
+.menu-tile.tile-bowl:hover,
 .menu-tile.tile-def.selected,
 .menu-tile.tile-def:hover {
   border-color: var(--def-amber);

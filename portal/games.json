@@ -66,17 +66,18 @@
     "hasModeSelector": false
   },
   {
-    "id": "defender",
+    "id": "bowling",
     "num": "06",
-    "name": "DEFENDER",
-    "title": "DEFENDER",
-    "tileClass": "tile-def",
+    "name": "BOWLING",
+    "title": "BOWLING PRO 3D",
+    "tileClass": "tile-bowl",
     "nameClass": "amber",
-    "url": "games/defender/index.html",
-    "hiScoreKey": "iso_defender_hiscore_v1",
+    "url": "games/bowling/index.html",
+    "hiScoreKey": "iso_bowling_hiscore_v1",
     "defaultHiScore": 0,
-    "controls": "ARROWS / WASD THRUST/TURN · SPACE FIRE · X SMART BOMB · H HYPERSPACE",
-    "hasModeSelector": false
+    "controls": "SWIPE / DRAG TO BOWL · ARROWS + SPACE · Z/X SPIN · C CAM · T ALLEY",
+    "hasModeSelector": true,
+    "modes": ["1p", "ai-pro", "2p", "3p", "4p"]
   },
   {
     "id": "missile",
